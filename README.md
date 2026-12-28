@@ -25,7 +25,8 @@ In a new Pi Roam session, send:
 With the clone open as a project, `/onboard pi@raspberrypi.local` does the same.
 
 Your agent looks at your Raspberry Pi without changing anything (board, Hailo, camera, sound, screen, your services), tells
-you what it found and what is wrong, and proposes what fits. After your yes it turns on those plugins and shows them. No
+you what it found and what is wrong, and proposes what fits. After your yes it turns on those plugins and shows them; on a
+Raspberry Pi 5 with a HAT or a camera, the picture above is then your way in, under **Hardware** in the title bar. No
 HAT yet, or it isn't recognised? It says which step fails, and sets the rest up with a made-up camera.
 
 | You have | You get |

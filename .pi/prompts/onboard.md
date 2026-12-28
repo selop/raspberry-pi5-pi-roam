@@ -45,10 +45,10 @@ Let me fix the hardware or install packages myself. The rest can go on without t
 | `selop.hailo-pose`, Pose estimation | as above, and I want to see how people stand or move |
 | `selop.hailo-segmentation`, Instance segmentation | as above, and I want outlines instead of boxes |
 | `selop.hailo-depth`, Depth estimation | as above, and I want to know what is near and far |
-| `selop.workbench`, Hardware on the start screen | I ask for it, or once the monitor and the use cases are on: it needs all of them |
+| `selop.workbench`, Hardware on the start screen | the board is a Raspberry Pi 5 with a HAT or a camera: it is the way in to everything else. It needs the monitor and all four use cases turned on, also those I don't pick: they only offer to be set up, and use no chip |
 | `selop.circuit-board`, Circuit board look | I ask for it: Pi's pages in round corners, green and gold, for everyone on this Pi |
 
-The last four are use cases, one plugin each. Suggest object detection to start with, name the other three in a line each, and let me
+The four `selop.hailo-…` are use cases, one plugin each. Suggest object detection to start with, name the other three in a line each, and let me
 pick any mix: they can share the chip, each more makes every one slower.
 
 Nothing here uses a microphone, a speaker or a screen yet: say so if I have them, and don't invent a plugin.
@@ -80,13 +80,14 @@ In scripts (`codemode`), with `api("pi__control__plugins")` for the exact calls:
 
 1. `pi__control__plugins__sources`: if this repository is no source yet, `pi__control__plugins__install({ source })` with this
    folder's full path. Its plugins come turned off.
-2. `pi__control__plugins__switch({ plugins, on: true })` with the plugins of the plan, in one call.
+2. `pi__control__plugins__switch({ plugins, on: true })` with the plugins of the plan, in one call; with
+   `selop.workbench`, all it needs.
 3. The plugins' tools come with your next step. Unless there is one for this host already
    (`pi__things__workspace__things`), make the monitor with `selop__raspi__pi__make({ name, host, services })`, in this project
    if you may, else in this session. Name it after the board (`Raspberry Pi 5`), adding the host only if I have several. `services` are `{ name, user }`, `user: true` for a `user_service`.
 4. If the plan has it, run `starter/install.sh` and add `{ name: "pi5-camera", user: true }` to the services
    (`selop__raspi__pi__configure` takes the whole list).
-5. For each use case, make its camera, named after the use case: `selop__hailo_detection__camera__make({ name: "Object detection", pi })`,
+5. For each use case I picked, no other, make its camera, named after the use case: `selop__hailo_detection__camera__make({ name: "Object detection", pi })`,
    and in the same way `selop__hailo_pose__camera`, `selop__hailo_segmentation__camera` and `selop__hailo_depth__camera`.
 
 If you may not use the plugin tools, tell me to do 1 and 2 on the Plugins page, and go on once I have.
@@ -97,3 +98,6 @@ Read the monitor (`selop__raspi__pi__read`) until `now.status` is `online`, and 
 seen (`…__camera__read`); ask one of them for the chip (`…__camera__chip`). Open them for me with `pi__things__workspace__open`. Then
 tell me in a few lines what is on, what is made up (`--pretend`), what isn't working and the one thing to do next, and how
 to undo it: the Plugins page, and `starter/install.sh HOST --remove`.
+
+With `selop.workbench` on, end there: tell me to press **Hardware** in the title bar. It shows my hardware as a picture, and each
+part opens its plugin. The picture always has the HAT and the camera: say so if I lack one.
