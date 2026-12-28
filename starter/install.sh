@@ -13,7 +13,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 if [ "${1:-}" = --remove ]; then
   ssh -- "$host" 'systemctl --user disable --now pi5-camera 2>/dev/null
     rm -f ~/.config/systemd/user/pi5-camera.service ~/pi5-camera/camera.env ~/pi5-camera/camera.py \
-      ~/pi5-camera/models.py ~/pi5-camera/scdepthv3.hef; rm -rf ~/pi5-camera/__pycache__
+      ~/pi5-camera/models.py ~/pi5-camera/scdepthv3.hef; rm -rf ~/pi5-camera/__pycache__ ~/pi5-camera/hailort.log
     rmdir ~/pi5-camera 2>/dev/null; systemctl --user daemon-reload'
   echo "Removed from $host."
   exit
@@ -34,6 +34,14 @@ esac
 scp -q "$here/pi5-camera.service" "$host:.config/systemd/user/pi5-camera.service"
 echo "CAMERA_OPTIONS=$*" | ssh -- "$host" 'cat > ~/pi5-camera/camera.env
   systemctl --user daemon-reload && systemctl --user enable pi5-camera && systemctl --user restart pi5-camera'
-sleep 3
-ssh -- "$host" 'systemctl --user is-active pi5-camera; journalctl --user-unit pi5-camera -n 3 -o cat -q --no-pager | cut -c1-160'
+echo "Waiting for its first result (loading the models takes a while) …"
+ssh -- "$host" 'since=$(systemctl --user show pi5-camera -p InvocationID --value)
+  said() { journalctl --user _SYSTEMD_INVOCATION_ID="$since" -o cat -q --no-pager 2>/dev/null; }
+  for _ in $(seq 60); do
+    if said | grep -qE "^\[SEES\] \{\"kind\":\"(boxes|poses|masks|depth)\""; then echo "It sees."; exit 0; fi
+    [ "$(systemctl --user show pi5-camera -p InvocationID --value)" = "$since" ] &&
+      systemctl --user is-active -q pi5-camera || break
+    sleep 2
+  done
+  echo "It has no result yet. The last it said:" >&2; said | grep -v "^\[SEES\]" | tail -5 | cut -c1-300 >&2; exit 1'
 echo "It stops when nobody is logged in there, unless you let it stay: ssh $host 'sudo loginctl enable-linger \$USER'"

@@ -11,7 +11,8 @@ and then. No picture is saved, sent or logged.
 | `segmentation` | the outline of each thing | [Instance segmentation](../plugins/hailo-segmentation/README.md) | YOLOv5n-seg |
 | `depth` | how far everything is | [Depth estimation](../plugins/hailo-depth/README.md) | SC-DepthV3 |
 
-`--task detection,pose` does both: the models take turns on the chip.
+`--task detection,pose` does both: the models take turns on the chip. All four together kept up two frames a second on a
+Hailo-10H with HailoRT 5.5.
 
 | File | |
 | --- | --- |

@@ -46,14 +46,23 @@ def sees(kind: str, **fields) -> None:
     log("[SEES] " + json.dumps(record, ensure_ascii=False, separators=(",", ":")))
 
 
+class NotReady(Exception):
+    """Something this program needs isn't there; its words are for the person."""
+
+
 class Real:
     """The camera, a model for each task, and the vision model if there is one, all on one chip."""
 
     def __init__(self, tasks: list[str], files: dict[str, str], vlm: str | None, min_score: float):
+        os.environ.setdefault("HAILORT_LOGGER_PATH", "NONE")   # else it leaves a log file wherever it runs
         from hailo_platform import HailoSchedulingAlgorithm, VDevice, __version__
         from picamera2 import Picamera2
         import models
 
+        # Asked first: loading the models takes a while.
+        if not Picamera2.global_camera_info():
+            raise NotReady("No camera found. With the Raspberry Pi unplugged, check its ribbon cable at both ends; "
+                           "`rpicam-hello --list-cameras` names it once it is back.")
         started = time.monotonic()
         params = VDevice.create_params()
         params.scheduling_algorithm = HailoSchedulingAlgorithm.ROUND_ROBIN   # the models take turns on the chip
@@ -92,6 +101,11 @@ class Real:
 
     def close(self) -> None:
         self.camera.stop()
+        # The chip last, once nothing uses it any more: HailoRT complains otherwise.
+        if self.vlm:
+            self.vlm.release()
+        self.models.clear()
+        self.device.release()
         log("[HAILO] unloaded")
 
 
@@ -199,7 +213,11 @@ def main() -> int:
         if missing:
             log(f"No model for {', '.join(missing)}: starter/README.md says where it comes from.")
             return 1
-        eyes = Real(args.task, files, args.vlm and os.path.expanduser(args.vlm), args.min_score)
+        try:
+            eyes = Real(args.task, files, args.vlm and os.path.expanduser(args.vlm), args.min_score)
+        except NotReady as why:
+            log(str(why))
+            return 1
     try:
         look(eyes, args.task, stop, args.seconds, args.describe_every)
     finally:
