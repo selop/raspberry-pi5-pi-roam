@@ -43,33 +43,40 @@
 	transition: translate var(--semantic-transition-movement-disclosure);
 }
 
-.scene:not(:active) :is([data-piece="pi"], [data-piece="hat"], [data-piece="camera"]) {
+.scene:not(:active)
+	:is([data-piece="pi"], [data-piece="hat"], [data-piece="camera"], [data-piece="cooler"], [data-piece="supply"]) {
 	cursor: pointer;
 }
 
 /* The part under the pointer, or whose label is, comes up a little and gets a gold edge. */
 .scene[data-over="pi"] [data-piece="pi"],
 .scene[data-over="hat"] [data-piece="hat"],
-.scene[data-over="camera"] [data-piece="camera"] {
+.scene[data-over="camera"] [data-piece="camera"],
+.scene[data-over="cooler"] [data-piece="cooler"],
+.scene[data-over="supply"] [data-piece="supply"] {
 	translate: 0 -5px;
 }
 
 .scene[data-over="pi"] [data-piece="pi"] > path:not([stroke="none"], [fill="none"]),
 .scene[data-over="hat"] [data-piece="hat"] > path:not([stroke="none"], [fill="none"]),
-.scene[data-over="camera"] [data-piece="camera"] > path:not([stroke="none"], [fill="none"]) {
+.scene[data-over="camera"] [data-piece="camera"] > path:not([stroke="none"], [fill="none"]),
+.scene[data-over="cooler"] [data-piece="cooler"] > path:not([stroke="none"], [fill="none"]),
+.scene[data-over="supply"] [data-piece="supply"] > path:not([stroke="none"], [fill="none"]) {
 	stroke: var(--accent);
 	stroke-width: 0.9;
 }
 
 /* A part that isn't connected, with its cable and the HAT's screws: a grey shadow of itself. */
 .scene[data-gone~="hat"] :is([data-piece="hat"], [data-piece="hat-cable"], [data-piece="screw"]),
-.scene[data-gone~="camera"] :is([data-piece="camera"], [data-piece="camera-cable"]) {
+.scene[data-gone~="camera"] :is([data-piece="camera"], [data-piece="camera-cable"]),
+.scene[data-gone~="cooler"] [data-piece="cooler"] {
 	opacity: 0.16;
 	filter: grayscale(1);
 }
 
 .scene[data-gone~="hat"] [data-lead="hat"],
-.scene[data-gone~="camera"] [data-lead="camera"] {
+.scene[data-gone~="camera"] [data-lead="camera"],
+.scene[data-gone~="cooler"] [data-lead="cooler"] {
 	stroke: var(--semantic-color-border-secondary);
 	stroke-dasharray: 3 4;
 }
@@ -111,8 +118,19 @@
 }
 
 .label[data-workbench-part="camera"] {
-	inset-block-start: 59%;
+	inset-block-start: 37.5%;
 	left: 0;
+}
+
+.label[data-workbench-part="supply"] {
+	inset-block-start: 84%;
+	left: 0;
+}
+
+.label[data-workbench-part="cooler"] {
+	inset-block-start: 46.5%;
+	left: 78.7%;
+	translate: 0 -50%;
 }
 
 .label[data-workbench-part="hat"] {
@@ -245,10 +263,14 @@
 	background: var(--semantic-color-border-negative);
 }
 
+.low {
+	color: var(--semantic-color-text-warning);
+}
+
 .toggle {
 	position: absolute;
 	inset-block-end: 0;
-	left: 0;
+	right: 0;
 }
 
 .facts > :not(:first-child)::before {

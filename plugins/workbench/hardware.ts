@@ -1,6 +1,6 @@
 // The parts, in millimetres after Raspberry Pi's mechanical drawings, simplified to what one recognises: the Raspberry
 // Pi 5 (its lower left corner at 0, 0, its ports at the front and the right), an AI HAT+ 2 over it, a Camera Module 3
-// beside them, and the ribbon cables between. `scene(open)` puts them together (0) or takes them apart (1).
+// beside them, the ribbon cables between, an Active Cooler under the HAT, and the power supply. `scene(open)` puts them together (0) or takes them apart (1).
 import type { Model } from "./chip.ts";
 import {
 	type Color,
@@ -16,9 +16,9 @@ import {
 	type Vec,
 } from "./solids.ts";
 
-export type Part = "pi" | "hat" | "camera";
+export type Part = "pi" | "hat" | "camera" | "cooler" | "supply";
 /** The parts one can press, and what only holds them together. */
-export type Piece = Part | "hat-cable" | "camera-cable" | "screw";
+export type Piece = Part | "hat-cable" | "camera-cable" | "supply-cable" | "screw";
 
 const BOARD: Color = [0.47, 0.1, 156];
 const HAT_BOARD: Color = [0.4, 0.085, 160];
@@ -386,7 +386,89 @@ function plates(models: readonly Model[], rise: number): Solid<Part>[] {
 	];
 }
 
+/** The Active Cooler: its heatsink's fins, and the blower beside them. */
+function cooler(): Solid<Part>[] {
+	const [low, high] = [3.6, 12.6];
+	const middle: Flat = [20.4, 29.4];
+	const turned = (angle: number, radius: number): Vec => [
+		middle[0] + radius * Math.cos(angle),
+		middle[1] + radius * Math.sin(angle),
+		high,
+	];
+	return [
+		chip("cooler", METAL, [8, 18, low], [50, 23, 1.6], [], 2),
+		...Array.from({ length: 8 }, (_, fin) =>
+			chip("cooler", METAL, [33.5, 18.6 + fin * 2.85, low + 1.6], [24, 1.2, 6.6]),
+		),
+		chip(
+			"cooler",
+			BLACK,
+			[9, 18.6, low + 1.6],
+			[23, 21.8, high - low - 1.6],
+			[
+				{ kind: "area", side: TOP, points: round(...middle, 9.4).map(([a, b]): Vec => [a, b, high]), color: DARK },
+				...Array.from({ length: 13 }, (_, blade): Mark => {
+					const angle = (blade / 13) * 2 * Math.PI;
+					return {
+						kind: "line",
+						side: TOP,
+						points: [turned(angle, 4.4), turned(angle + 0.4, 8.6)],
+						color: [0.5, 0.01, 250],
+						width: 1.6,
+					};
+				}),
+				{ kind: "area", side: TOP, points: round(...middle, 4).map(([a, b]): Vec => [a, b, high]), color: STEEL },
+			],
+			3,
+		),
+	];
+}
+
+/** The power supply on the floor, beside the Raspberry Pi's power socket. */
+const BRICK = { x: -42, y: -44, z: -14, side: 28, height: 18 } as const;
+const PLASTIC: Color = [0.88, 0.006, 90];
+
+/** The supply, and its cable with the plug `out` mm from the socket. */
+function supply(out: number): Solid<Piece>[] {
+	const { x, y, z, side, height } = BRICK;
+	const top = z + height;
+	const plug = -1.4 - out;
+	// Out of the brick's right side, along the floor, up to the socket.
+	const from: Vec = [x + side, y + side / 2, z + 5];
+	const to: Vec = [11.2, plug - 11, 3.2];
+	const steps = 14;
+	const points = Array.from({ length: steps + 1 }, (_, step): Vec => {
+		const t = step / steps;
+		const at = (a: number, b: number, c: number, d: number): number =>
+			(1 - t) ** 3 * a + 3 * (1 - t) ** 2 * t * b + 3 * (1 - t) * t ** 2 * c + t ** 3 * d;
+		return [
+			at(from[0], from[0] + 16, to[0], to[0]),
+			at(from[1], from[1], to[1] - 16, to[1]),
+			at(from[2], -14, -10, to[2]),
+		];
+	});
+	return [
+		prism<Piece>("supply", PLASTIC, "z", rounded(x, y, side, side, 5), z, top, [
+			words([x + 5.5, y + 12, top], "USB-C", 5.5, [0.5, 0.01, 250]),
+		]),
+		...points.slice(1).map((end, at): Solid<Piece> => {
+			const start = points[at]!;
+			const length = Math.hypot(end[0] - start[0], end[1] - start[1]) || 1;
+			const [a, b] = [((end[1] - start[1]) / length) * 1.3, ((start[0] - end[0]) / length) * 1.3];
+			return sheet<Piece>("supply-cable", PLASTIC, [
+				[start[0] + a, start[1] + b, start[2]],
+				[start[0] - a, start[1] - b, start[2]],
+				[end[0] - a, end[1] - b, end[2]],
+				[end[0] + a, end[1] + b, end[2]],
+			]);
+		}),
+		prism<Piece>("supply-cable", PLASTIC, "y", rounded(6.4, 0.6, 9.6, 5.2, 2), plug - 11, plug),
+		...(out < 1 ? [] : [prism<Piece>("supply-cable", METAL, "y", rounded(7.2, 2, 8, 2.4, 1.1), plug, plug + 5)]),
+	];
+}
+
 const PI = raspberryPi();
+const COOLER = cooler();
 const HAT = hat();
 const CAMERA = camera();
 
@@ -398,6 +480,8 @@ export function offsets(open: number): Readonly<Record<Part, Vec>> {
 	return {
 		pi: [0, 0, 0],
 		hat: [0, 0, between(14.5, 46, open)],
+		cooler: [0, 0, between(0, 11, open)],
+		supply: [0, 0, 0],
 		camera: [between(-22, -50, open), between(0, 2, open), between(15, 34, open)],
 	};
 }
@@ -452,6 +536,8 @@ export function scene(open: number, { full, models, rise }: Load = UNKNOWN): Sol
 	const [cx, cy, cz] = at.camera;
 	return [
 		...PI,
+		...COOLER.map((solid) => moved(solid, at.cooler)),
+		...supply(9 * open),
 		...posts,
 		// From the HAT's edge round to the Raspberry Pi's PCIe socket.
 		...ribbon("hat-cable", AMBER, [28, 28], 11, [
@@ -479,6 +565,8 @@ export function anchors(open: number): Readonly<Record<Part, Vec>> {
 	return {
 		pi: [87.7, 28, 9],
 		hat: [40.6, 28, at.hat[2] + 3.9],
+		cooler: [57.5, 29, at.cooler[2] + 9],
+		supply: [BRICK.x + 7, BRICK.y, BRICK.z + 7],
 		camera: [at.camera[0] + 1.2, at.camera[1] - 1.5, at.camera[2] + 16],
 	};
 }

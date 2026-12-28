@@ -1,7 +1,7 @@
 // Records each plugin's demo.webp: the plugin in the real app in Chrome, its Raspberry Pi made up (`demo-pi.mjs`).
 // `npm run demo` for all, `npm run demo -- raspi` for one. Needs Chrome or Chromium, and libwebp's img2webp.
 import { execFileSync } from "node:child_process";
-import { mkdtemp, rm, stat } from "node:fs/promises";
+import { mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -19,7 +19,6 @@ import { CHIP } from "../plugins/raspi/test/sight-sample.ts";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const SECONDS = 10;
-const FRAME_MS = 200;
 
 const CAMERA = { width: 1180, height: 700, phone: false };
 
@@ -30,6 +29,7 @@ const DEMOS = {
 	"hailo-pose": { shows: "[data-camera=live]", viewport: CAMERA },
 	"hailo-segmentation": { shows: "[data-camera=live]", viewport: CAMERA },
 	"hailo-depth": { shows: "[data-camera=live]", viewport: CAMERA },
+	workbench: { shows: "[data-workbench-load]", viewport: { width: 1280, height: 900, phone: false } },
 } as const;
 type Demo = keyof typeof DEMOS;
 
@@ -52,8 +52,10 @@ process.exit();
 
 async function record(name: Demo): Promise<void> {
 	const { shows, viewport } = DEMOS[name];
+	// Parts that move need more pictures a second than numbers that change.
+	const frame = name === "workbench" ? 100 : 200;
 	const now = Date.now();
-	const use = name === "raspi" ? undefined : CASES[name];
+	const use = name === "raspi" ? undefined : CASES[name === "workbench" ? "hailo-detection" : name];
 	// What `demo-pi.mjs` runs as its camera program.
 	process.env.DEMO_TASK = use?.task ?? "detection";
 	const loaded = JSON.stringify({
@@ -66,25 +68,44 @@ async function record(name: Demo): Promise<void> {
 		answers: { SEES: "", "[HAILO": loaded, "0x1e60": CHIP },
 	});
 	const frames = await mkdtemp(join(tmpdir(), "selop-demo-"));
-	const plugins = ["raspi", ...(use === undefined ? [] : [name])].map((each) => join(ROOT, "plugins", each));
+	const needed =
+		name === "workbench" ? [...Object.keys(CASES), name, "circuit-board"] : use === undefined ? [] : [name];
+	const plugins = ["raspi", ...needed].map((each) => join(ROOT, "plugins", each));
 	const page = await openPage(
 		{ plugins, as: (server, ctx) => owner(server, ctx), viewport, colorScheme: "dark" },
 		context,
 	);
 	try {
 		const { workspace, thing } = await things(page, name);
-		await page.open(`/at/w/${workspace}/t/${thing}`);
+		await page.open(
+			name === "workbench" ? `/-/~new/${workspace}?app=pi.coding.app` : `/at/w/${workspace}/t/${thing}`,
+		);
 		await page.browser.wait(`document.querySelector(${JSON.stringify(shows)})`);
+		// Its hardware goes together and apart again while it is filmed.
+		const press = `[...document.querySelectorAll("[data-workbench] button")].at(-1).click()`;
+		const presses = name === "workbench" ? [3000, 6500] : [];
 		const shots: string[] = [];
 		const start = Date.now();
 		while (Date.now() - start < SECONDS * 1000) {
+			if (presses[0] !== undefined && Date.now() - start > presses[0]) {
+				presses.shift();
+				await page.browser.evaluate(press);
+			}
 			const shot = join(frames, `${String(shots.length).padStart(4, "0")}.png`);
-			await page.browser.screenshot(shot);
+			if (name === "workbench") {
+				// The picture alone.
+				const clip = { x: 390, y: 76, width: 804, height: 412, scale: 1 };
+				const { data } = (await page.browser.call("Page.captureScreenshot", {
+					format: "png",
+					clip,
+				})) as { data: string };
+				await writeFile(shot, data, "base64");
+			} else await page.browser.screenshot(shot);
 			shots.push(shot);
-			await delay(Math.max(0, start + shots.length * FRAME_MS - Date.now()));
+			await delay(Math.max(0, start + shots.length * frame - Date.now()));
 		}
 		const out = join(ROOT, "plugins", name, "demo.webp");
-		execFileSync("img2webp", ["-loop", "0", "-lossless", "-m", "6", "-d", String(FRAME_MS), ...shots, "-o", out], {
+		execFileSync("img2webp", ["-loop", "0", "-lossless", "-m", "6", "-d", String(frame), ...shots, "-o", out], {
 			stdio: "pipe",
 		});
 		console.log(`${out}: ${shots.length} frames, ${Math.round((await stat(out)).size / 1024)} KB`);
@@ -105,7 +126,7 @@ async function things(page: OpenedPage, name: Demo): Promise<{ workspace: Worksp
 		const input = { host: "pi@pi5.local", services, hot: 60 };
 		const { thing: pi } = await makeThing(store, PiKind, { workspace, name: "Raspberry Pi 5", input, by }, ctx);
 		if (name === "raspi") return { workspace, thing: pi };
-		const { Kind, title } = CASES[name];
+		const { Kind, title } = CASES[name === "workbench" ? "hailo-detection" : name];
 		return {
 			workspace,
 			thing: (await makeThing(store, Kind, { workspace, name: title, input: { pi }, by }, ctx)).thing,

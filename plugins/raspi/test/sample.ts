@@ -14,6 +14,7 @@ export const lines = (over: Record<string, string> = {}): string[] =>
 		fan: "2489",
 		cameras: "yes",
 		"camera 0": ": imx708 [4608x2592 10-bit RGGB] (/base/axi/pcie@1000120000/rp1/i2c@88000/imx708@1a)",
+		supply: "5000",
 		hat: "Raspberry Pi AI HAT+ 2",
 		hailo: "yes",
 		camerauser: "/usr/bin/python3 -u /home/pi/camera.py --task pose",

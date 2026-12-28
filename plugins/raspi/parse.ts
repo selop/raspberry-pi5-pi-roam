@@ -118,6 +118,7 @@ export function parseBlock({ at, lines }: Block, before?: Cpu): { snapshot: Snap
 			disk: { size: Number(words("disk")[1]) || 0, used: Number(words("disk")[2]) || 0 },
 			fan: /^\d+$/.test(text("fan")) ? Number(text("fan")) : null,
 			voltage: volt === null ? null : Math.round(Number(volt[1]) * 100) / 100,
+			supply: /^[1-9]\d*$/.test(text("supply")) ? Number(text("supply")) / 1000 : null,
 			cameras: values.has("cameras") ? cameras : null,
 			hat: text("hat") === "" ? null : text("hat"),
 			hailo: values.has("hailo") ? text("hailo") === "yes" : null,

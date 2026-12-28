@@ -72,6 +72,8 @@ hailo() {
   echo "hailo no"
 }
 # A HAT+ made to stack with others is in a folder of its own (hat_type1).
+# What the supply said it can give, in mA, a big-endian number the firmware left (Pi 5).
+supply=$(od -An -tu1 /proc/device-tree/chosen/power/max_current 2>/dev/null | awk '{ print (($1 * 256 + $2) * 256 + $3) * 256 + $4 }')
 hat=$(cat /proc/device-tree/hat*/product 2>/dev/null | tr '\\0' ';' | sed 's/;$//; s/;/; /g')
 video=none
 asked=0
@@ -90,6 +92,7 @@ while :; do
   echo "disk $(df -B1 --output=target,size,used / | tail -1)"
   echo "fan $(cat /sys/devices/platform/cooling_fan/hwmon/*/fan1_input 2>/dev/null | head -1)"
   echo "volt $(vcgencmd pmic_read_adc EXT5V_V 2>/dev/null)"
+  echo "supply $supply"
   echo "hat $hat"
   hailo
   cameras

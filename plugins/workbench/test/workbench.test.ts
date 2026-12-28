@@ -226,17 +226,33 @@ it("fits a phone: everything in sight, and a turn opens no drawer", { skip: BROW
 	assert.equal(await browser.evaluate(drawer), true, "no drawer");
 });
 
+it("says how fast the fan turns and what the supply gives", { skip: BROWSER_SKIP }, async () => {
+	const state = (part: string) => `document.querySelector("[data-workbench-part=${part}]").textContent`;
+	const { browser } = (await start(true)).page;
+	await browser.wait(`${state("cooler")}.includes("2,489 rpm")`);
+	assert.match(await browser.evaluate<string>(state("supply")), /5\.08 V · 5 A$/);
+});
+
+it("tells a fan standing still from none, and a supply too weak", { skip: BROWSER_SKIP }, async () => {
+	const state = (part: string) => `document.querySelector("[data-workbench-part=${part}]").textContent`;
+	const over = { fan: "0", volt: "     EXT5V_V volt(24)=4.62000000V", supply: "3000" };
+	const { browser } = (await start(true, await fakeSsh({ over }))).page;
+	await browser.wait(`${state("cooler")}.endsWith("Idle")`);
+	assert.match(await browser.evaluate<string>(state("supply")), /Low power · 4\.62 V · 3 A$/);
+});
+
 it("draws what isn't connected as a shadow, and says so", { skip: BROWSER_SKIP }, async () => {
-	const ssh = await fakeSsh({ over: { hat: "", hailo: "no", "camera 0": "" } });
+	const ssh = await fakeSsh({ over: { hat: "", hailo: "no", "camera 0": "", fan: "" } });
 	const { browser } = (await start(true, ssh)).page;
-	await browser.wait(`document.querySelector("[data-workbench] svg").dataset.gone === "hat camera"`);
+	await browser.wait(`document.querySelector("[data-workbench] svg").dataset.gone === "hat camera cooler"`);
 	const state = (part: string) =>
 		browser.evaluate<string>(`document.querySelector("[data-workbench-part=${part}]").textContent`);
 	assert.match(await state("hat"), /Not connected$/);
 	assert.match(await state("camera"), /Not connected$/);
+	assert.match(await state("cooler"), /No fan found$/);
 	const opacity = (piece: string) =>
 		browser.evaluate<string>(`getComputedStyle(document.querySelector("[data-piece=${piece}]")).opacity`);
 	assert.equal(await opacity("pi"), "1");
-	for (const piece of ["hat", "hat-cable", "screw", "camera", "camera-cable"])
+	for (const piece of ["hat", "hat-cable", "screw", "camera", "camera-cable", "cooler"])
 		assert.notEqual(await opacity(piece), "1");
 });

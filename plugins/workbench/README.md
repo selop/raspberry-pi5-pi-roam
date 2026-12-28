@@ -1,6 +1,6 @@
 # Hardware on the start screen
 
-Shows a Raspberry Pi 5, its AI HAT+ 2 and its Camera Module 3 over the message field of a new session, and on a project's own
+Shows a Raspberry Pi 5, its AI HAT+ 2, Camera Module 3, Active Cooler and power supply over the message field of a new session, and on a project's own
 screen, in place of Pi's mark. Each part leads to its plugin.
 
 ![The three parts, taken apart, with their cables and labels](demo.webp)
@@ -10,6 +10,8 @@ screen, in place of Pi's mark. Each part leads to its plugin.
 | the Raspberry Pi 5 | [Raspberry Pi monitor](../raspi/README.md); its label shows the temperature and the CPU live |
 | the Camera Module 3 | [Object detection](../hailo-detection/README.md) |
 | the AI HAT+ 2 | a choice of the four use cases that run on the Hailo chip |
+| the Active Cooler | the monitor; its label shows how fast the fan turns, **Idle** while it stands still |
+| the power supply | the monitor; its label shows the voltage that arrives, amber when it is too low, and the current the supply offers (5 A for the 27 W one) |
 
 ## What is on the chip
 
@@ -39,7 +41,9 @@ alarm temperature and red from there on, or in words that it is unreachable, thr
 Once your Raspberry Pi is monitored, a HAT or a camera it doesn't have is only a grey shadow, **Not connected** on its label; its
 label leads on all the same. A HAT counts by its Hailo chip on the PCIe bus. An AI HAT+ that is on, but whose chip isn't there,
 stays drawn and says **Chip not found**: shut down, unplug, and check its seat and its ribbon cable. While nobody can tell (nothing
-is monitored, the first two minutes after a start, no `rpicam-hello`), the picture shows all three parts. It always draws a Camera
+is monitored, the first two minutes after a start, no `rpicam-hello`), the picture shows every part. A Pi 5 finds a fan on its own
+socket when it starts: one plugged in later, or one that isn't on that socket, counts as missing until then. Any fan on it is drawn as the
+Active Cooler. It always draws a Camera
 Module 3 and an AI HAT+ 2, also where yours is another model.
 
 ## Change it

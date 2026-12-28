@@ -24,6 +24,7 @@ describe("a sample", () => {
 			disk: { size: 62239682560, used: 18944454656 },
 			fan: 2489,
 			voltage: 5.08,
+			supply: 5,
 			cameras: [{ name: "imx708", size: "4608 × 2592" }],
 			hat: "Raspberry Pi AI HAT+ 2",
 			hailo: true,
@@ -48,8 +49,11 @@ describe("a sample", () => {
 			now: ["under-voltage", "throttled"],
 			past: ["under-voltage", "throttled"],
 		});
-		const old = at({ throttled: "", volt: "", fan: "", temp: "" });
-		assert.deepEqual([old.throttled, old.voltage, old.fan, old.temperature], [null, null, null, null]);
+		const old = at({ throttled: "", volt: "", fan: "", temp: "", supply: "" });
+		assert.deepEqual(
+			[old.throttled, old.voltage, old.fan, old.temperature, old.supply],
+			[null, null, null, null, null],
+		);
 	});
 });
 

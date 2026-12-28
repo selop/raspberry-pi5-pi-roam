@@ -27,8 +27,9 @@ import {
 	useRef,
 	useState,
 } from "react";
-import { type PiId, PiKind } from "../raspi/contract.ts";
-import { type Attached, attachedOf } from "./attached.ts";
+import { SAG } from "../raspi/alarms.ts";
+import { type Now, type PiId, PiKind } from "../raspi/contract.ts";
+import { attachedOf } from "./attached.ts";
 import { ChipHold, type ChipNow } from "./chip-hold.tsx";
 import { closeUp, WHOLE } from "./frame.ts";
 import { anchors, type Load, type Part, scene } from "./hardware.ts";
@@ -108,8 +109,12 @@ function Workbench({ place }: { readonly place: WorkspaceId }) {
 	const labels = useRef<HTMLDivElement>(null);
 	const bench = useRef<HTMLElement>(null);
 	const compact = useCompact(bench);
-	const press = (part: Part) =>
-		labels.current?.querySelector<HTMLElement>(`[data-workbench-part="${part}"] :is(a, button)`)?.click();
+	const press = (part: Part) => {
+		const way = (of: Part) =>
+			labels.current?.querySelector<HTMLElement>(`[data-workbench-part="${of}"] :is(a, button)`);
+		// Without a label of their own, the cooler and the supply lead where the Raspberry Pi does.
+		(way(part) ?? way("pi"))?.click();
+	};
 	const label = (part: Part, state: ReactNode): ReactNode => (
 		<div
 			className={styles.label}
@@ -127,8 +132,9 @@ function Workbench({ place }: { readonly place: WorkspaceId }) {
 	const camera = targets?.camera[0];
 	// Any use case's camera reads the same chip.
 	const sight = targets?.hat.find((target) => target.kind === "open");
-	const attached = useAttached(place, targets?.pi[0]);
-	const gone = (["hat", "camera"] as const).filter((part) => attached[part] === "missing");
+	const now = useNow(place, targets?.pi[0]);
+	const attached = attachedOf(now?.snapshot ?? null);
+	const gone = (["hat", "camera", "cooler"] as const).filter((part) => attached[part] === "missing");
 	const hatState = (): ReactNode => {
 		if (attached.hat === "missing") return t("notConnected");
 		if (attached.hat === "silent") return t("silent");
@@ -155,7 +161,9 @@ function Workbench({ place }: { readonly place: WorkspaceId }) {
 			<div className={styles.labels} ref={labels}>
 				{label("camera", cameraState())}
 				{label("hat", hatState())}
+				{compact ? null : label("cooler", <CoolerState gone={attached.cooler === "missing"} now={now} />)}
 				{label("pi", <PiState target={targets?.pi[0]} />)}
+				{compact ? null : label("supply", <SupplyState now={now} />)}
 			</div>
 			<div className={styles.toggle}>
 				{compact ? (
@@ -186,7 +194,7 @@ function Workbench({ place }: { readonly place: WorkspaceId }) {
 }
 
 /** The parts' names where there is little room. */
-const SHORT = { camera: "cameraShort", hat: "hat", pi: "piShort" } as const;
+const SHORT = { camera: "cameraShort", hat: "hat", pi: "piShort", cooler: "cooler", supply: "supply" } as const;
 
 /** Whether `element` is too narrow for labels beside the picture; known before the first paint. */
 function useCompact(element: RefObject<HTMLElement | null>): boolean {
@@ -334,11 +342,35 @@ function OnChip({ chip }: { readonly chip: ChipNow | null }) {
 
 const NOW = ["now"] as const;
 
-/** Which parts the Raspberry Pi of `target` has; while it is away, those it had last. */
-function useAttached(place: WorkspaceId, target: Target | undefined): Attached {
+/** The Raspberry Pi of `target` and its newest sample, the last one while it is away; `null` while none is known. */
+function useNow(place: WorkspaceId, target: Target | undefined): Now | null {
 	const found = target?.kind === "open" ? target.found : undefined;
 	const hold = useThing(PiKind, found?.workspace ?? place, found?.thing as PiId | undefined, NOW);
-	return attachedOf(hold.kind === "ready" ? hold.held.data.now.snapshot : null);
+	return hold.kind === "ready" ? hold.held.data.now : null;
+}
+
+/** How fast the fan turns; what the part is while nobody can tell. */
+function CoolerState({ now, gone }: { readonly now: Now | null; readonly gone: boolean }) {
+	const { t, locale } = useMessages(messages);
+	if (gone) return t("noFan");
+	const fan = now?.status === "online" ? now.snapshot?.fan : undefined;
+	if (fan === undefined || fan === null) return t("cooling");
+	return fan === 0 ? t("idle") : t("rpm", fan.toLocaleString(locale));
+}
+
+/** What the supply gives: its voltage, said in amber when it sags, and the current it offers. */
+function SupplyState({ now }: { readonly now: Now | null }) {
+	const { t, locale } = useMessages(messages);
+	const snapshot = now?.status === "online" ? now.snapshot : null;
+	const { voltage = null, supply = null, throttled = null } = snapshot ?? {};
+	const low = (voltage !== null && voltage < SAG) || throttled?.now.includes("under-voltage") === true;
+	const digits = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
+	const facts = [
+		...(low ? [t("lowPower")] : []),
+		...(voltage === null ? [] : [t("volts", voltage.toLocaleString(locale, digits))]),
+		...(supply === null ? [] : [t("amps", supply.toLocaleString(locale))]),
+	];
+	return <span className={low ? styles.low : undefined}>{facts.length === 0 ? t("usbC") : facts.join(" · ")}</span>;
 }
 
 /** How the Raspberry Pi is doing right now, or what pressing it does while none is watched. */
@@ -419,7 +451,7 @@ function Scene({ compact, gone, load, open, yaw, over, onYaw, onOver, onPress }:
 	const drag = useRef<Drag>(undefined);
 	const partAt = (target: EventTarget): Part | undefined => {
 		const piece = target instanceof Element ? target.closest("[data-piece]")?.getAttribute("data-piece") : undefined;
-		return piece === "pi" || piece === "hat" || piece === "camera" ? piece : undefined;
+		return PARTS.find((part) => part === piece);
 	};
 	const move = (event: PointerEvent<SVGSVGElement>) => {
 		const from = drag.current;
@@ -466,7 +498,7 @@ function Scene({ compact, gone, load, open, yaw, over, onYaw, onOver, onPress }:
 			{painted.map((piece) => (
 				<Piece key={piece.id} painted={piece} />
 			))}
-			{(["camera", "hat", "pi"] as const).map((part) => (
+			{PARTS.map((part) => (
 				<path
 					className={styles.lead}
 					d={lead(seen.project(points[part]), LEADS[part])}
@@ -496,9 +528,13 @@ const Piece = memo(function Piece({ painted: { part, shapes } }: { readonly pain
 	);
 });
 
+const PARTS: readonly Part[] = ["camera", "hat", "cooler", "pi", "supply"];
+
 /** Where the labels stand (`workbench.module.css`): their line's end, and whether it leaves them to the right. */
 const LEADS: Readonly<Record<Part, { readonly to: Flat; readonly bend: number }>> = {
-	camera: { to: [96, 236], bend: 0 },
+	camera: { to: [96, 150], bend: 0 },
+	cooler: { to: [598, 186], bend: -22 },
+	supply: { to: [60, 336], bend: 0 },
 	hat: { to: [574, 96], bend: -34 },
 	pi: { to: [598, 276], bend: -22 },
 };
@@ -506,6 +542,8 @@ const LEADS: Readonly<Record<Part, { readonly to: Flat; readonly bend: number }>
 /** A line from a part to its label, bent as a trace is, with a via at the part. */
 function lead([x, y]: Flat, { to, bend }: { readonly to: Flat; readonly bend: number }): string {
 	const via = `M${x - 3} ${y}a3 3 0 1 0 6 0a3 3 0 1 0 -6 0`;
+	// Beside its label: straight under it, which hides the end.
+	if (bend === 0 && y > to[1]) return `${via}M${x - 3} ${y}H${to[0]}`;
 	if (bend === 0) {
 		const down = Math.max(y + 8, to[1] - 24);
 		return `${via}M${x} ${y + 3}V${down}Q${x} ${to[1] - 12} ${(x + to[0]) / 2} ${to[1] - 8}Q${to[0]} ${to[1] - 4} ${to[0]} ${to[1]}`;

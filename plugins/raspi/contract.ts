@@ -88,6 +88,8 @@ export const Snapshot = obj({
 	fan: orNull(num()),
 	/** The 5 V supply (Pi 5). */
 	voltage: orNull(num()),
+	/** How many ampere the supply offers (Pi 5: 5 with the 27 W one). */
+	supply: orNull(num()),
 	/** The cameras the Raspberry Pi can use, ribbon and USB; `null` when it has no tool that lists them. */
 	cameras: orNull(arr(obj({ name: str(), size: orNull(str()) }))),
 	/** What the HAT on it calls itself (its ID chip), several with `; ` between; `null` without one, or with none that says. */

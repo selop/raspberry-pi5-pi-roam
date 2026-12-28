@@ -35,6 +35,7 @@ const sample = () => {
 			"throttled throttled=0x0",
 			"disk / 62239682560 18944454656",
 			`fan ${Math.round(2400 + second * 90)}`,
+			"supply 5000",
 			"hat Raspberry Pi AI HAT+ 2",
 			"hailo yes",
 			"cameras yes",

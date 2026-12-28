@@ -23,6 +23,8 @@ export const KINDS = {
 /** The plugins behind each part; pressed, a part with one opens it, one with more asks which. */
 const BEHIND: Readonly<Record<Part, readonly Case[]>> = {
 	pi: ["monitor"],
+	cooler: ["monitor"],
+	supply: ["monitor"],
 	camera: ["detection"],
 	hat: ["detection", "pose", "segmentation", "depth"],
 };
@@ -63,6 +65,8 @@ export function useTargets(place: WorkspaceId): Readonly<Record<Part, readonly T
 		return {
 			pi: BEHIND.pi.flatMap(targets),
 			hat: BEHIND.hat.flatMap(targets),
+			cooler: BEHIND.cooler.flatMap(targets),
+			supply: BEHIND.supply.flatMap(targets),
 			camera: BEHIND.camera.flatMap(targets),
 		};
 	}, [place, near, below, makes]);
