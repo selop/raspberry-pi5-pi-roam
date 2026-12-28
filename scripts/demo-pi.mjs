@@ -1,15 +1,16 @@
 // A made-up Raspberry Pi 5 with an AI HAT+ 2 for the demos: prints what the monitor's probe would, a sample a second,
-// and a camera program's records, a dog walking past a sofa. Nothing here was recorded in anyone's home.
+// and what the starter's camera program says with --pretend (`DEMO_TASK` its task). Nothing here was recorded anywhere.
+import { spawn } from "node:child_process";
+import { createInterface } from "node:readline";
+import { fileURLToPath } from "node:url";
+
 const begun = Date.now();
-const say = (text, unit = "camera") => {
+const say = (text, unit = "pi5-camera") => {
 	const at = Date.now();
 	console.log(
 		`log ${JSON.stringify({ __REALTIME_TIMESTAMP: String(at * 1000), __CURSOR: `${at} ${text}`, _SYSTEMD_USER_UNIT: `${unit}.service`, MESSAGE: text })}`,
 	);
 };
-const sees = (kind, fields = {}) =>
-	say(`[SEES] ${JSON.stringify({ kind, src: "live view", t: Date.now(), ...fields })}`);
-
 let busy = 4_000_000;
 let idle = 40_000_000;
 const sample = () => {
@@ -35,9 +36,9 @@ const sample = () => {
 			"disk / 62239682560 18944454656",
 			`fan ${Math.round(2400 + second * 90)}`,
 			"volt EXT5V_V volt(24)=5.12000000V",
-			unit("camera", 86_000),
+			unit("pi5-camera", 86_000),
 			unit("assistant", 86_000),
-			`proc 812 ${(95 + 12 * Math.sin(second)).toFixed(1)} see.py`,
+			`proc 812 ${(95 + 12 * Math.sin(second)).toFixed(1)} camera.py`,
 			`proc 640 ${(22 + 4 * Math.cos(second)).toFixed(1)} assistant`,
 			"proc 433 6.1 pipewire",
 			"@@end",
@@ -52,26 +53,15 @@ CHAT.forEach((text, n) => {
 	setTimeout(() => say(text, "assistant"), 900 + n * 2200);
 });
 
-setTimeout(() => sees("start"), 400);
-let last = 0;
-const boxes = () => {
-	const walked = Math.min((Date.now() - begun) / 10_000, 1);
-	last = Date.now();
-	sees("boxes", {
-		t: last,
-		things: [
-			{ label: "sofa", score: 0.88, box: [0.02, 0.38, 0.5, 0.5] },
-			{ label: "plant", score: 0.74, box: [0.82, 0.15, 0.15, 0.6] },
-			{ label: "dog", score: 0.86 + 0.06 * Math.sin(walked * 20), box: [0.08 + 0.52 * walked, 0.52, 0.24, 0.36] },
-		],
-	});
-};
-setInterval(boxes, 450);
-const describe = (after, look, text, said) =>
-	setTimeout(() => {
-		const frame = last;
-		setTimeout(() => sees("about", { frame, text, ms: { first: look / 3, look } }), look + 150);
-		setTimeout(() => sees("say", { frame, text: said }), look + 600);
-	}, after);
-describe(2600, 1700, "A dog lies next to a sofa in a bright room.", "The dog is resting by the sofa.");
-describe(6300, 1500, "A dog walks across the room towards a plant.", "Now it is off to the plant.");
+const program = fileURLToPath(new URL("../starter/camera.py", import.meta.url));
+const options = ["-B", program, "--pretend", "--task", process.env.DEMO_TASK ?? "detection", "--describe-every", "5"];
+let camera;
+// Once the page is there, so that it sees the first frame.
+setTimeout(() => {
+	camera = spawn("python3", options, { stdio: ["ignore", "ignore", "pipe"] });
+	createInterface({ input: camera.stderr }).on("line", (line) => say(line));
+}, 3000);
+process.on("SIGTERM", () => {
+	camera?.kill();
+	process.exit();
+});

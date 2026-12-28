@@ -1,0 +1,10 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "selop.hailo-detection",
+	"version": "0.1.0",
+	"title": "Object detection",
+	"description": "What a detector such as YOLO recognises through a Raspberry Pi's camera, live, as labelled boxes, with what a vision model says about a frame. Runs on the Hailo chip of an AI HAT+; never shows a picture.",
+	"icon": "visibility",
+	"requires": ["selop.raspi"],
+	"default": "off"
+}

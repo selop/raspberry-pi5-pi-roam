@@ -4,7 +4,11 @@ A starter pack for building things on a Raspberry Pi 5 with an AI HAT+ 2 (the Ha
 [Pi Roam](https://pi.dev) beside you: a prompt that finds out what you have and sets it up, a small camera program to
 build on, and plugins that show how the board is doing and what the chip sees.
 
-![Hailo vision: live boxes around a dog, a sofa and a plant, the Hailo chip's facts, and what the vision model said](plugins/hailo-vision/demo.webp)
+| Object detection | Pose estimation |
+| --- | --- |
+| ![A dog and a couch in labelled boxes](plugins/hailo-detection/demo.webp) | ![Someone waving, as a stick figure](plugins/hailo-pose/demo.webp) |
+| **Instance segmentation** | **Depth estimation** |
+| ![The outlines of a dog and a couch](plugins/hailo-segmentation/demo.webp) | ![A depth map: the brighter, the nearer](plugins/hailo-depth/demo.webp) |
 
 ## Start here
 
@@ -22,10 +26,10 @@ HAT yet, or it isn't recognised? It says which step fails, and sets the rest up 
 | You have | You get |
 | --- | --- |
 | a Raspberry Pi (a 5 tells the most) | [Raspberry Pi monitor](plugins/raspi/README.md) |
-| an AI HAT+ or a camera | [Hailo vision](plugins/hailo-vision/README.md) |
+| an AI HAT+ or a camera | the use cases you pick: [object detection](plugins/hailo-detection/README.md), [pose](plugins/hailo-pose/README.md), [segmentation](plugins/hailo-segmentation/README.md), [depth](plugins/hailo-depth/README.md) |
 | an AI HAT+ 2 and a camera, neither in use | the [starter camera program](starter/README.md) on them |
 
-The plugins put nothing on the Raspberry Pi. The camera program is one Python file and a user service, and
+The plugins put nothing on the Raspberry Pi. The camera program is two Python files and a user service, and
 `starter/install.sh HOST --remove` takes it off again.
 
 ## The plugins
@@ -35,11 +39,19 @@ Agents can read all of it and restart a service.
 
 ![The monitor: CPU, memory and a rising temperature that raises an alarm, the services and their log](plugins/raspi/demo.webp)
 
-**Hailo vision** (`selop.hailo-vision`): what a camera program recognises, live, as boxes and text; how long each step took;
-and whether the chip works, step by step from the HAT to HailoRT. Any program can print its records.
+**The use cases**: the four that [hailo-apps](https://github.com/hailo-ai/hailo-apps) puts first, one plugin each, live and as
+numbers and text only, never as a picture. Each also shows what a vision model said, how long each step took, and whether the chip
+works, step by step from the HAT to HailoRT. Any program can feed them: [the records](docs/records.md).
+
+| Plugin | Shows |
+| --- | --- |
+| [`selop.hailo-detection`](plugins/hailo-detection/README.md) | what is there, as labelled boxes |
+| [`selop.hailo-pose`](plugins/hailo-pose/README.md) | how people stand and move, as stick figures |
+| [`selop.hailo-segmentation`](plugins/hailo-segmentation/README.md) | the outline of each thing |
+| [`selop.hailo-depth`](plugins/hailo-depth/README.md) | how far everything is |
 
 Without the prompt: on Pi's Plugins page, **Add plugin** `git:github.com/selop/raspberry-pi5-pi-roam`, turn on the ones you
-want, then **+ New** → **Raspberry Pi**, and **+ New** → **Hailo vision**.
+want, then **+ New** → **Raspberry Pi**, and **+ New** → **Object detection** or another.
 
 ## Develop
 
@@ -50,6 +62,7 @@ npm install --ignore-scripts
 npm run format
 npm run check
 npm test
+npm run test:models     # the starter's arithmetic; needs uv
 npm run test:page
 npm run demo            # records every plugin's demo.webp; npm run demo -- raspi for one
 ```

@@ -1,13 +1,20 @@
 #!/usr/bin/python3
 """A camera program for a Raspberry Pi 5 with an AI HAT+ 2 (Hailo-10H): says what it sees, as text.
 
-An object detector looks at two frames a second and prints its boxes; with --vlm a vision model describes a frame now
-and then. Each is one `[SEES] {json}` line, which the Hailo vision plugin draws. Frames stay in memory: none is saved,
-sent or logged. Make it yours: `look` is where the frames go by.
+It looks through the camera twice a second and does one or more of four things on the chip, each with its own plugin:
 
-    camera.py                                    the camera and the chip
-    camera.py --vlm ~/Qwen3-VL-2B-Instruct.hef   descriptions too
-    camera.py --pretend                          neither: made-up things, to try everything else
+    detection      what is there, as boxes                YOLO11
+    pose           how people stand, as 17 body points    YOLOv8-pose
+    segmentation   the outline of each thing              YOLOv5-seg
+    depth          how far everything is                  SC-DepthV3
+
+Each result is one `[SEES] {json}` line (docs/records.md). Frames stay in memory: none is saved, sent or logged. Make it
+yours: `look` is where the frames go by, and models.py turns what the chip answers into things.
+
+    camera.py                                    detection
+    camera.py --task pose,depth                  two at once, sharing the chip
+    camera.py --vlm ~/Qwen3-VL-2B-Instruct.hef   a vision model's words too, now and then
+    camera.py --pretend                          no camera and no chip: made-up things, to try everything else
 """
 import argparse
 import json
@@ -18,20 +25,11 @@ import sys
 import threading
 import time
 
+TASKS = ("detection", "pose", "segmentation", "depth")
 SOURCE = "camera"
-FRAME = (640, 360)          # width and height the detector sees, the camera's whole 16:9 view
+FRAME = (640, 360)          # width and height of a frame, the camera's whole 16:9 view
 EVERY = 0.5                 # seconds between two looks
-MODELS = ("/usr/share/hailo-models/yolov11m_h10.hef", "/usr/share/hailo-models/yolov8m_h10.hef")
 QUESTION = "Describe what you see in one short sentence."
-# The 80 things a detector trained on COCO knows, in its order.
-LABELS = (
-    "person,bicycle,car,motorcycle,airplane,bus,train,truck,boat,traffic light,fire hydrant,stop sign,parking meter,"
-    "bench,bird,cat,dog,horse,sheep,cow,elephant,bear,zebra,giraffe,backpack,umbrella,handbag,tie,suitcase,frisbee,"
-    "skis,snowboard,sports ball,kite,baseball bat,baseball glove,skateboard,surfboard,tennis racket,bottle,wine glass,"
-    "cup,fork,knife,spoon,bowl,banana,apple,sandwich,orange,broccoli,carrot,hot dog,pizza,donut,cake,chair,couch,"
-    "potted plant,bed,dining table,toilet,tv,laptop,mouse,remote,keyboard,cell phone,microwave,oven,toaster,sink,"
-    "refrigerator,book,clock,vase,scissors,teddy bear,hair drier,toothbrush"
-).split(",")
 
 
 def now_ms() -> int:
@@ -43,48 +41,27 @@ def log(line: str) -> None:
 
 
 def sees(kind: str, **fields) -> None:
-    """One record for the Hailo vision plugin; its README has the format."""
-    log("[SEES] " + json.dumps({"kind": kind, "src": SOURCE, "t": now_ms(), **fields}, ensure_ascii=False))
-
-
-def things_of(per_class, min_score: float) -> list[dict]:
-    """The detector's answer, per class rows of (top, left, bottom, right, score) in 0 to 1 of its square, as things with
-    a box in 0 to 1 of the frame, the surest first. The frame fills the square's top, so only heights are scaled."""
-    tall = FRAME[0] / FRAME[1]
-    things = []
-    for label, rows in zip(LABELS, per_class):
-        for top, left, bottom, right, score in rows:
-            if score < min_score:
-                continue
-            x0, y0, x1, y1 = (min(max(float(v), 0.0), 1.0) for v in (left, top * tall, right, bottom * tall))
-            box = [round(v, 3) for v in (x0, y0, x1 - x0, y1 - y0)]
-            things.append({"label": label, "score": round(float(score), 2), "box": box})
-    return sorted(things, key=lambda thing: -thing["score"])[:20]
+    """One record for the plugins; docs/records.md has the format."""
+    record = {"kind": kind, "src": SOURCE, "t": now_ms(), **fields}
+    log("[SEES] " + json.dumps(record, ensure_ascii=False, separators=(",", ":")))
 
 
 class Real:
-    """The camera, the detector, and the vision model if there is one, all on one chip."""
+    """The camera, a model for each task, and the vision model if there is one, all on one chip."""
 
-    def __init__(self, model: str, vlm: str | None):
-        import numpy
-        from hailo_platform import HEF, FormatType, HailoSchedulingAlgorithm, VDevice, __version__
+    def __init__(self, tasks: list[str], files: dict[str, str], vlm: str | None, min_score: float):
+        from hailo_platform import HailoSchedulingAlgorithm, VDevice, __version__
         from picamera2 import Picamera2
+        import models
 
         started = time.monotonic()
-        self.numpy = numpy
         params = VDevice.create_params()
-        params.scheduling_algorithm = HailoSchedulingAlgorithm.ROUND_ROBIN
+        params.scheduling_algorithm = HailoSchedulingAlgorithm.ROUND_ROBIN   # the models take turns on the chip
         params.group_id = "SHARED"
         self.device = VDevice(params)
-        self.model = self.device.create_infer_model(model)
-        self.model.set_batch_size(1)
-        self.input = HEF(model).get_input_vstream_infos()[0].name
-        self.model.input(self.input).set_format_type(FormatType.UINT8)
-        for output in self.model.outputs:
-            output.set_format_type(FormatType.FLOAT32)
-        self.detector = self.model.configure()
+        self.models = {task: models.MODELS[task](self.device, files[task], min_score) for task in tasks}
+        names = [os.path.basename(files[task]).removesuffix(".hef") for task in tasks]
         self.vlm = None
-        names = [os.path.basename(model).removesuffix(".hef")]
         if vlm:
             from hailo_platform.genai import VLM
             self.vlm = VLM(self.device, vlm)
@@ -99,22 +76,15 @@ class Real:
     def frame(self):
         return self.camera.capture_array()[:, :, ::-1]   # picamera2's RGB888 has blue first in memory
 
-    def detect(self, frame):
-        side = max(FRAME)
-        square = self.numpy.zeros((side, side, 3), self.numpy.uint8)
-        square[:FRAME[1], :FRAME[0]] = frame
-        buffers = {name: self.numpy.empty(self.model.output(name).shape, self.numpy.float32)
-                   for name in self.model.output_names}
-        bindings = self.detector.create_bindings(output_buffers=buffers)
-        bindings.input(self.input).set_buffer(square)
-        self.detector.run([bindings], 10_000)
-        return bindings.output().get_buffer()
+    def run(self, task: str, frame) -> dict:
+        return self.models[task].run(frame)
 
     def describe(self, frame):
         """The vision model's words, one by one."""
         import cv2
+        import numpy
         height, width = self.vlm.input_frame_shape()[:2]
-        picture = self.numpy.ascontiguousarray(cv2.resize(frame, (width, height), interpolation=cv2.INTER_AREA))
+        picture = numpy.ascontiguousarray(cv2.resize(frame, (width, height), interpolation=cv2.INTER_AREA))
         prompt = [{"role": "user", "content": [{"type": "image"}, {"type": "text", "text": QUESTION}]}]
         self.vlm.clear_context()
         with self.vlm.generate(prompt=prompt, frames=[picture], max_generated_tokens=48, do_sample=False) as words:
@@ -126,19 +96,42 @@ class Real:
 
 
 class Pretend:
-    """No camera and no chip: a dog walks to and fro past a couch."""
+    """No camera and no chip: someone waves beside a couch while a dog walks to and fro."""
     vlm = True
 
     def frame(self) -> float:
         return time.monotonic()
 
-    def detect(self, frame):
-        x = 0.35 + 0.3 * math.sin(frame / 4)
-        found = {"couch": (0.22, 0.02, 0.5, 0.52, 0.88), "dog": (0.3, x, 0.5, x + 0.24, 0.9)}
-        return [[found[label]] if label in found else [] for label in LABELS]
+    def run(self, task: str, now: float) -> dict:
+        dog = 0.3 + 0.25 * math.sin(now / 4)
+        if task == "detection":
+            return {"kind": "boxes", "things": [
+                {"label": "dog", "score": 0.9, "box": [round(dog, 3), 0.55, 0.22, 0.32]},
+                {"label": "couch", "score": 0.88, "box": [0.02, 0.4, 0.5, 0.5]}]}
+        if task == "segmentation":
+            def blob(x, y, w, h):
+                turns = (2 * math.pi * n / 24 for n in range(24))
+                return [[round(x + w / 2 + w / 2 * math.cos(a), 3),
+                         round(y + h / 2 + h / 2 * math.sin(a) * (0.8 + 0.2 * math.cos(3 * a)), 3)] for a in turns]
+            return {"kind": "masks", "things": [
+                {"label": "dog", "score": 0.9, "box": [round(dog, 3), 0.55, 0.22, 0.32], "outline": blob(dog, 0.55, 0.22, 0.32)},
+                {"label": "couch", "score": 0.88, "box": [0.02, 0.4, 0.5, 0.5], "outline": blob(0.02, 0.4, 0.5, 0.5)}]}
+        if task == "pose":
+            wave = 0.05 * math.sin(now * 3)
+            points = [(0.7, 0.2), (0.71, 0.18), (0.69, 0.18), (0.725, 0.19), (0.675, 0.19), (0.76, 0.33), (0.64, 0.33),
+                      (0.82, 0.24), (0.61, 0.47), (0.82 + wave, 0.1), (0.6, 0.6), (0.74, 0.6), (0.66, 0.6),
+                      (0.745, 0.77), (0.655, 0.77), (0.75, 0.94), (0.65, 0.94)]
+            return {"kind": "poses", "things": [{"score": 0.93, "box": [0.58, 0.08, 0.3, 0.88],
+                                                 "points": [[round(x, 3), y, 0.95] for x, y in points]}]}
+        columns, rows = 32, 18
+        def far(column, row):
+            near_dog = math.hypot((column / columns - dog - 0.11) / 0.12, (row / rows - 0.7) / 0.18) < 1
+            return 0.15 if near_dog else 0.95 - 0.75 * (row / rows) ** 1.5
+        cells = "".join(f"{round(255 * far(c, r)):02x}" for r in range(rows) for c in range(columns))
+        return {"kind": "depth", "columns": columns, "rows": rows, "cells": cells}
 
     def describe(self, frame):
-        for word in "A dog walks past a couch. (Made up: --pretend)".split(" "):
+        for word in "Someone waves while a dog walks past a couch. (Made up: --pretend)".split(" "):
             time.sleep(0.1)
             yield word + " "
 
@@ -156,7 +149,7 @@ def describe(eyes, frame, taken: int) -> None:
     sees("about", frame=taken, text=text, ms=ms)
 
 
-def look(eyes, stop: threading.Event, seconds: float, describe_every: float, min_score: float) -> None:
+def look(eyes, tasks: list[str], stop: threading.Event, seconds: float, describe_every: float) -> None:
     """Looks until `stop`, or for `seconds` (0: on and on)."""
     begun = time.monotonic()
     described = -math.inf
@@ -165,7 +158,8 @@ def look(eyes, stop: threading.Event, seconds: float, describe_every: float, min
         while not stop.is_set() and (seconds == 0 or time.monotonic() - begun < seconds):
             looked = time.monotonic()
             frame, taken = eyes.frame(), now_ms()
-            sees("boxes", t=taken, things=things_of(eyes.detect(frame), min_score))
+            for task in tasks:
+                sees(**{"t": taken, **eyes.run(task, frame)})
             if eyes.vlm and looked - described >= describe_every:
                 described = looked
                 describe(eyes, frame, taken)
@@ -174,11 +168,21 @@ def look(eyes, stop: threading.Event, seconds: float, describe_every: float, min
         sees("end")
 
 
+def tasks_of(text: str) -> list[str]:
+    tasks = [task.strip() for task in text.split(",")]
+    unknown = [task for task in tasks if task not in TASKS]
+    if unknown:
+        raise argparse.ArgumentTypeError(f"no task {', '.join(unknown)}: choose from {', '.join(TASKS)}")
+    return list(dict.fromkeys(tasks))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Says what the camera sees, as text.")
+    parser.add_argument("--task", type=tasks_of, default=["detection"], metavar="TASK[,TASK]", help=", ".join(TASKS))
     parser.add_argument("--pretend", action="store_true", help="made-up things: no camera, no chip")
-    parser.add_argument("--model", help="the detector's .hef file (one for COCO's 80 classes, with its boxes sorted out)")
-    parser.add_argument("--vlm", help="a vision model's .hef file, for descriptions")
+    for task in TASKS:
+        parser.add_argument(f"--{task}-model", metavar="HEF", help=f"another model file for {task}, of the same family")
+    parser.add_argument("--vlm", metavar="HEF", help="a vision model, for descriptions")
     parser.add_argument("--describe-every", type=float, default=15, metavar="SECONDS")
     parser.add_argument("--min-score", type=float, default=0.45)
     parser.add_argument("--seconds", type=float, default=0, help="stop after this long (0: never)")
@@ -189,13 +193,15 @@ def main() -> int:
     if args.pretend:
         eyes = Pretend()
     else:
-        model = args.model or next((path for path in MODELS if os.path.exists(path)), None)
-        if model is None:
-            log("No detector found. Install the hailo-models package, or name one with --model.")
+        import models
+        files = {task: getattr(args, f"{task}_model") or models.installed(task) for task in args.task}
+        missing = [task for task, file in files.items() if file is None or not os.path.exists(file)]
+        if missing:
+            log(f"No model for {', '.join(missing)}: starter/README.md says where it comes from.")
             return 1
-        eyes = Real(model, args.vlm and os.path.expanduser(args.vlm))
+        eyes = Real(args.task, files, args.vlm and os.path.expanduser(args.vlm), args.min_score)
     try:
-        look(eyes, stop, args.seconds, args.describe_every, args.min_score)
+        look(eyes, args.task, stop, args.seconds, args.describe_every)
     finally:
         eyes.close()
     return 0

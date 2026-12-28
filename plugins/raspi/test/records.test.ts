@@ -1,0 +1,158 @@
+// The record format and what records add up to: sessions, descriptions on their frames, lines on their descriptions,
+// and what is dropped when there are too many.
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { isFor, loadedOf, newestOf, recordOf, type SeesRecord, sessionsOf, withRecords } from "../sight/records.ts";
+import { lineOf, records } from "./sight-sample.ts";
+
+const read = (all: readonly Record<string, unknown>[]) =>
+	all.flatMap((record, at) => recordOf({ text: lineOf(record), cursor: String(at) }) ?? []);
+const ALL = withRecords([], read(records(0)));
+
+describe("a record", () => {
+	it("is skipped when its shape is off", () => {
+		for (const text of [
+			"hello",
+			"[SEES] not json",
+			"[SEES] null",
+			'[SEES] {"kind":"start","t":1}',
+			'[SEES] {"kind":"start","src":"live"}',
+			'[SEES] {"kind":"nope","src":"live","t":1}',
+			'[SEES] {"kind":"boxes","src":"live","t":1,"things":[{"label":"dog","score":0.8,"box":[1,2,3]}]}',
+			'[SEES] {"kind":"boxes","src":"live","t":1,"things":[null]}',
+			'[SEES] {"kind":"say","src":"live","t":1,"text":"x"}',
+		])
+			assert.equal(recordOf({ text, cursor: "c" }), undefined, text);
+	});
+
+	it("may leave out how long the model took", () => {
+		const about = recordOf({ text: '[SEES] {"kind":"about","src":"a","t":9,"frame":5,"text":"x"}', cursor: "c" });
+		assert.deepEqual(about, {
+			kind: "about",
+			source: "a",
+			t: 9,
+			cursor: "c",
+			frame: 5,
+			text: "x",
+			first: null,
+			look: null,
+		});
+	});
+});
+
+describe("a result", () => {
+	const at = { src: "camera", t: 5 };
+	const box = [0, 0, 0.5, 0.5];
+	const points = Array.from({ length: 17 }, () => [0.5, 0.5, 0.9]);
+	const result = (record: Record<string, unknown>) => {
+		const [found] = read([{ ...at, ...record }]);
+		return found?.kind === "result" ? found.result : undefined;
+	};
+
+	it("is read for each use case", () => {
+		const thing = { x: 0, y: 0, w: 0.5, h: 0.5, score: 0.9 };
+		assert.deepEqual(result({ kind: "poses", things: [{ score: 0.9, box, points }] }), {
+			kind: "poses",
+			things: [{ ...thing, label: "person", points: points.map(() => ({ x: 0.5, y: 0.5, score: 0.9 })) }],
+		});
+		const outline = [
+			[0, 0],
+			[1, 0],
+			[1, 1],
+		];
+		assert.deepEqual(result({ kind: "masks", things: [{ label: "dog", score: 0.9, box, outline }] }), {
+			kind: "masks",
+			things: [{ ...thing, label: "dog", outline: outline.map(([x, y]) => ({ x, y })) }],
+		});
+		const depth = { kind: "depth", columns: 2, rows: 1, cells: "00ff" };
+		assert.deepEqual(result(depth), depth);
+	});
+
+	it("is skipped when it is short of points or cells", () => {
+		assert.equal(result({ kind: "poses", things: [{ score: 0.9, box, points: points.slice(1) }] }), undefined);
+		assert.equal(result({ kind: "masks", things: [{ label: "dog", score: 0.9, box }] }), undefined);
+		assert.equal(result({ kind: "depth", columns: 2, rows: 2, cells: "00ff" }), undefined);
+		assert.equal(result({ kind: "depth", columns: 1, rows: 1, cells: "zz" }), undefined);
+	});
+
+	it("shows in its own plugin, a session of others' results in none", () => {
+		const mixed = read([
+			{ ...at, kind: "start" },
+			{ ...at, kind: "depth", columns: 1, rows: 1, cells: "00" },
+			{ ...at, kind: "end" },
+		]);
+		assert.equal(sessionsOf(mixed.filter(isFor("depth")))[0]!.frames, 1);
+		assert.deepEqual(sessionsOf(mixed.filter(isFor("poses"))), []);
+	});
+});
+
+describe("sessions", () => {
+	it("are the newest first, each with its frames, labels and end", () => {
+		assert.deepEqual(
+			sessionsOf(ALL).map(({ source, frames, labels, end }) => [source, frames, labels, end]),
+			[
+				["watch", 2, ["dog", "sofa"], null],
+				["live", 2, ["dog", "sofa"], 2000],
+			],
+		);
+	});
+
+	it("have a description on its frame, and a line on its frame's description, else on the newest", () => {
+		const [watch] = sessionsOf(ALL);
+		assert.deepEqual(
+			watch!.described.map(({ result, abouts }) => [
+				result?.kind === "boxes" && result.things.length,
+				abouts.map(({ text, secs, look, says }) => [text, secs, look, says.map((say) => say.text)]),
+			]),
+			[
+				[1, [["A dog stands up.", 4.8, null, ["Up he gets."]]]],
+				[2, [["A dog lies next to a sofa.", 4.7, 4.6, ["There he lies."]]]],
+			],
+		);
+	});
+
+	it("end with their newest record when their program stopped without a word", () => {
+		const [watch, live] = sessionsOf(ALL);
+		assert.deepEqual([watch!.end, watch!.last, live!.last], [null, 78_200, 2000]);
+	});
+
+	it("open without a start, and keep a line nobody described anything for", () => {
+		const [only] = sessionsOf(read([{ kind: "say", src: "live", t: 1000, frame: 0, text: "Hm." }]));
+		assert.deepEqual([only!.start, only!.end, only!.says.map(({ text }) => text)], [1000, null, ["Hm."]]);
+	});
+});
+
+describe("keeping records", () => {
+	it("takes a replayed one once", () => {
+		assert.equal(withRecords(ALL, read(records(0))), ALL);
+	});
+
+	it("drops the oldest boxes, never a described frame's or the descriptions", () => {
+		const boxes = Array.from(
+			{ length: 1000 },
+			(_, i): SeesRecord => ({
+				kind: "result",
+				source: "live",
+				t: 100_000 + i,
+				cursor: `b${i}`,
+				result: { kind: "boxes", things: [] },
+			}),
+		);
+		const kept = withRecords(ALL, boxes);
+		assert.equal(kept.filter(({ kind }) => kind === "result").length, 240 + 2);
+		const lying = sessionsOf(kept).find(({ source }) => source === "watch")!.described[1]!.result;
+		assert.equal(lying?.kind === "boxes" && lying.things.length, 2);
+		assert.equal(newestOf(kept)!.t, 100_999);
+	});
+});
+
+it("reads what the chip runs", () => {
+	const at = 7;
+	assert.deepEqual(loadedOf({ at, text: "[HAILO] loaded YOLOv11m + Qwen3-VL-2B (HailoRT 5.5.0) in 9.2 s" }), {
+		at,
+		models: "YOLOv11m + Qwen3-VL-2B",
+		runtime: "5.5.0",
+	});
+	assert.equal(loadedOf({ at, text: "[HAILO] unloaded" }), null);
+	assert.equal(loadedOf({ at, text: "[HailoRT] loaded" }), undefined);
+});

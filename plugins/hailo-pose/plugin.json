@@ -1,0 +1,10 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "selop.hailo-pose",
+	"version": "0.1.0",
+	"title": "Pose estimation",
+	"description": "How people stand and move in front of a Raspberry Pi's camera, live, as stick figures of 17 body points. Runs on the Hailo chip of an AI HAT+; never shows a picture.",
+	"icon": "person",
+	"requires": ["selop.raspi"],
+	"default": "off"
+}

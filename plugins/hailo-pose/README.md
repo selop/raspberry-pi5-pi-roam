@@ -1,0 +1,42 @@
+# Pose estimation
+
+Shows how people stand and move in front of a Raspberry Pi's camera, live, as stick figures of 17 body points. Never a picture:
+only the points leave the Raspberry Pi.
+
+![Someone waving, as a stick figure](demo.webp)
+
+## Set it up
+
+1. Turn on **Raspberry Pi monitor** (`selop.raspi`) and add your Raspberry Pi.
+2. Run a camera program that prints `poses` records, as a service the monitor watches. The starter does:
+   `starter/install.sh pi@raspberrypi.local --task pose`, then add the user service `pi5-camera`. For a program of your
+   own, `docs/records.md` in the repository has the format.
+3. **+ New** → **Pose estimation**, and choose the Raspberry Pi.
+
+The starter's model is YOLOv8s-pose, from the `hailo-models` package. The use case is one of
+those [hailo-apps](https://github.com/hailo-ai/hailo-apps) shows; its programs draw on a screen and print no records yet.
+
+Nothing is stored in Pi: the records are read from the Raspberry Pi's journal while someone looks, over the monitor's SSH
+connection, as far back as the last 1000 of them.
+
+## The chip
+
+**Hailo chip** follows the way from the board to the chip and names the step that breaks:
+
+| Not found | Look at |
+| --- | --- |
+| PCIe link | the HAT's seat and its ribbon cable, with the Raspberry Pi unplugged |
+| Driver | the kernel module for this kernel and HailoRT version |
+| Device | `dmesg` |
+| no answer | a program holding the chip, or a HailoRT that doesn't fit the firmware |
+
+*HAT* is the board's ID chip: some boards have none, so on its own it is no fault.
+
+## Who may do what
+
+*See* (Participant) shows everything. Making one takes *Read the log* on the Raspberry Pi, since that is where the records come
+from: everyone who may see it then reads them, so make it where those people may know what the camera sees.
+
+## Agents' tools
+
+`selop__hailo_pose__camera__make`, `__read` and `__chip`; `api("selop__hailo_pose__camera")` shows them in a script.
