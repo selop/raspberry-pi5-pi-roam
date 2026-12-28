@@ -37,8 +37,8 @@ import { Sight, type UseCase } from "./schema.ts";
 
 /** How many records are read back when someone starts looking. */
 const BACK = 1000;
-/** Results this recent are live: a camera program sends some every second at least. */
-const LIVE_MS = 5000;
+/** A program that said something this recently is live: it is silent for some seconds while a vision model looks. */
+const LIVE_MS = 10_000;
 
 const NOTHING: Sight = { ready: false, online: false, live: false, newest: null, sessions: [], loaded: null };
 
@@ -81,6 +81,11 @@ export function serveSight(
 					live: live || now.value.live,
 				});
 			};
+			const stayLive = () => {
+				if (!now.value.live) now.set({ ...now.value, live: true });
+				clearTimeout(quiet);
+				quiet = setTimeout(() => now.set({ ...now.value, live: false }), LIVE_MS);
+			};
 			await link.line.on(({ value: line }) => {
 				const record = recordOf(line);
 				// A reconnect replays old lines: only one just written is live. Both times are the Raspberry Pi's.
@@ -93,11 +98,7 @@ export function serveSight(
 				// A program says only what changed: whatever else it says, what it found last in this run holds.
 				const talks = line.text.startsWith(STILL) || record?.kind === "result" || record?.kind === "about";
 				const still = talks && link.online.value && foundInThisRun(records);
-				if (still && !now.value.live) now.set({ ...now.value, live: true });
-				if (live || still) {
-					clearTimeout(quiet);
-					quiet = setTimeout(() => now.set({ ...now.value, live: false }), LIVE_MS);
-				}
+				if (live || still) stayLive();
 			}, ctx);
 			/** Reads what the journal has, at the start and after each reconnect: nothing said meanwhile is missed. */
 			const read = async () => {
@@ -105,11 +106,15 @@ export function serveSight(
 				now.set({ ...now.value, online, ...(online ? {} : { live: false }) });
 				if (!online) return;
 				try {
-					const [sees, hailo] = await Promise.all([
+					const [sees, still, hailo] = await Promise.all([
 						link.history({ prefix: SEES, limit: BACK }, ctx),
+						link.history({ prefix: STILL, limit: 1 }, ctx),
 						link.history({ prefix: HAILO, limit: 1 }, ctx),
 					]);
 					take([...sees.lines, ...hailo.lines], false);
+					// By the Raspberry Pi's clock alone: this machine's may differ.
+					const spoke = Math.max(sees.lines.at(-1)?.at ?? 0, still.lines.at(-1)?.at ?? 0);
+					if (foundInThisRun(records) && link.clock.value - spoke < LIVE_MS) stayLive();
 				} catch (error) {
 					if (ctx.abortSignal?.aborted !== true) reportError("hailo: the journal was not read", error, ctx);
 				}

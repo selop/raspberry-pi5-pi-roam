@@ -31,7 +31,7 @@ out of the monitor's log. [`starter/camera.py`](../starter/camera.py) prints the
 - `cells`: how far each cell is, row by row, two hex digits each: `00` the nearest, `ff` the farthest. At most 4096 cells; 32 by
   18 is plenty.
 - One frame may have several results, one record each with the same `t`. One to two frames a second are plenty; they count as live
-  for 5 seconds.
+  for 10 seconds.
 - Say what changed, not the same thing over and over: a still room in full, twice a second, fills a Raspberry Pi's log in a day. While
   nothing changes, one `[STILL] {"src":"camera","t":1797800004500}` every 4 seconds keeps the last results live.
 

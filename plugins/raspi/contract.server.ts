@@ -1,7 +1,7 @@
 // The monitor's contract for other plugins' server code: a watched Pi's connection, shared. A plugin that reads what a
 // program on the Pi prints follows its journal here instead of opening an SSH connection of its own. Local, so no
 // caller is checked: whoever uses it checks first that its own caller may read the Pi's log.
-import { arr, bool, event, int, method, obj, str } from "@earendil-works/pi-roam/v1";
+import { arr, bool, event, int, method, num, obj, str } from "@earendil-works/pi-roam/v1";
 import { LogLine, PiId } from "./contract.ts";
 import { raspiPlugin } from "./plugin.ts";
 
@@ -11,6 +11,8 @@ export const PiLink = raspiPlugin.local("link", {
 	params: { pi: PiId },
 	members: {
 		online: bool(),
+		/** The Raspberry Pi's own clock at its newest sample (one every 5 s), in epoch ms; 0 before the first. */
+		clock: num(),
 		/**
 		 * Each new journal line of the watched services as it arrives, records (`[TAG] {json}`) too. The last lines come
 		 * again after a reconnect: tell them apart by `cursor`.

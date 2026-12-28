@@ -198,6 +198,7 @@ export function serveMonitor(host: FacetHost<PiRoamPrincipal>): void {
 		};
 		return {
 			online: self.derive([monitor.now], ([{ status }]) => status === "online"),
+			clock: self.derive([monitor.now], ([{ snapshot }]) => snapshot?.at ?? 0),
 			line: monitor.line,
 			history: async ({ prefix, limit }, ctx) => {
 				const { host, services } = settings();
