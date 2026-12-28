@@ -14,7 +14,8 @@ say throttled "$(vcgencmd get_throttled 2>/dev/null | cut -d= -f2)"
 say supply "$(vcgencmd pmic_read_adc EXT5V_V 2>/dev/null | sed 's/.*=//')"
 
 # The way to the Hailo chip, step by step (1e60 is Hailo's PCI vendor id).
-say hat "$(tr -d '\0' 2>/dev/null </proc/device-tree/hat/product)"
+# A HAT+ made to stack with others is in a folder of its own (hat_type1).
+say hat "$(cat /proc/device-tree/hat*/product 2>/dev/null | tr '\0' ';' | sed 's/;$//; s/;/; /g')"
 for pci in /sys/bus/pci/devices/*; do
   [ "$(cat "$pci/vendor" 2>/dev/null)" = 0x1e60 ] || continue
   say hailo_link "$(cat "$pci/current_link_speed") x$(cat "$pci/current_link_width")"

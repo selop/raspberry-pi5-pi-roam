@@ -34,7 +34,13 @@ picture, which is cut close to the hardware; it makes room while you type, and o
 camera's, without one), or to the start screen when it is in none. It says how that Raspberry Pi is doing: its temperature, amber from 5° under the
 alarm temperature and red from there on, or in words that it is unreachable, throttled or short of power.
 
-The picture always shows these three parts, whatever yours has.
+## What is connected
+
+Once your Raspberry Pi is monitored, a HAT or a camera it doesn't have is only a grey shadow, **Not connected** on its label; its
+label leads on all the same. A HAT counts by its Hailo chip on the PCIe bus. An AI HAT+ that is on, but whose chip isn't there,
+stays drawn and says **Chip not found**: shut down, unplug, and check its seat and its ribbon cable. While nobody can tell (nothing
+is monitored, the first two minutes after a start, no `rpicam-hello`), the picture shows all three parts. It always draws a Camera
+Module 3 and an AI HAT+ 2, also where yours is another model.
 
 ## Change it
 

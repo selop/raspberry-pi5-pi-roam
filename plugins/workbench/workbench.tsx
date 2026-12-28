@@ -28,6 +28,7 @@ import {
 	useState,
 } from "react";
 import { type PiId, PiKind } from "../raspi/contract.ts";
+import { type Attached, attachedOf } from "./attached.ts";
 import { ChipHold, type ChipNow } from "./chip-hold.tsx";
 import { closeUp, WHOLE } from "./frame.ts";
 import { anchors, type Load, type Part, scene } from "./hardware.ts";
@@ -126,11 +127,23 @@ function Workbench({ place }: { readonly place: WorkspaceId }) {
 	const camera = targets?.camera[0];
 	// Any use case's camera reads the same chip.
 	const sight = targets?.hat.find((target) => target.kind === "open");
+	const attached = useAttached(place, targets?.pi[0]);
+	const gone = (["hat", "camera"] as const).filter((part) => attached[part] === "missing");
+	const hatState = (): ReactNode => {
+		if (attached.hat === "missing") return t("notConnected");
+		if (attached.hat === "silent") return t("silent");
+		return chip === null ? t("useCases") : <HatState chip={chip} compact={compact} />;
+	};
+	const cameraState = (): string => {
+		if (attached.camera === "missing") return t("notConnected");
+		return camera?.kind === "make" && !compact ? t("setUp", t("detection")) : t("detection");
+	};
 	return (
 		<section aria-label={t("scene")} className={styles.bench} data-compact={compact ? "" : undefined} ref={bench}>
 			{sight === undefined ? null : <ChipHold key={sight.found.thing} onChip={setChip} target={sight} />}
 			<Scene
 				compact={compact}
+				gone={gone.join(" ")}
 				load={load}
 				onOver={setOver}
 				onPress={press}
@@ -140,8 +153,8 @@ function Workbench({ place }: { readonly place: WorkspaceId }) {
 				yaw={yaw}
 			/>
 			<div className={styles.labels} ref={labels}>
-				{label("camera", camera?.kind === "make" && !compact ? t("setUp", t("detection")) : t("detection"))}
-				{label("hat", chip === null ? t("useCases") : <HatState chip={chip} compact={compact} />)}
+				{label("camera", cameraState())}
+				{label("hat", hatState())}
 				{label("pi", <PiState target={targets?.pi[0]} />)}
 			</div>
 			<div className={styles.toggle}>
@@ -321,6 +334,13 @@ function OnChip({ chip }: { readonly chip: ChipNow | null }) {
 
 const NOW = ["now"] as const;
 
+/** Which parts the Raspberry Pi of `target` has; while it is away, those it had last. */
+function useAttached(place: WorkspaceId, target: Target | undefined): Attached {
+	const found = target?.kind === "open" ? target.found : undefined;
+	const hold = useThing(PiKind, found?.workspace ?? place, found?.thing as PiId | undefined, NOW);
+	return attachedOf(hold.kind === "ready" ? hold.held.data.now.snapshot : null);
+}
+
 /** How the Raspberry Pi is doing right now, or what pressing it does while none is watched. */
 function PiState({ target }: { readonly target: Target | undefined }) {
 	const { t } = useMessages(messages);
@@ -359,6 +379,8 @@ function PiNow({ found }: { readonly found: Found }) {
 
 type SceneProps = {
 	readonly compact: boolean;
+	/** The parts that aren't connected, with spaces between them. */
+	readonly gone: string;
 	readonly load: Load;
 	readonly open: number;
 	readonly yaw: number;
@@ -389,7 +411,7 @@ function scrollerOf(element: Element): Element | undefined {
 }
 
 /** The picture: drag it sideways to turn it, press a part to go where its label goes. */
-function Scene({ compact, load, open, yaw, over, onYaw, onOver, onPress }: SceneProps) {
+function Scene({ compact, gone, load, open, yaw, over, onYaw, onOver, onPress }: SceneProps) {
 	const seen = useMemo(() => view(yaw, CENTER, ZOOM, MIDDLE), [yaw]);
 	const solids = useMemo(() => scene(open, load), [open, load]);
 	const painted = useMemo(() => paint(solids, seen), [solids, seen]);
@@ -419,6 +441,7 @@ function Scene({ compact, load, open, yaw, over, onYaw, onOver, onPress }: Scene
 		<svg
 			aria-hidden="true"
 			className={styles.scene}
+			data-gone={gone === "" ? undefined : gone}
 			data-over={over}
 			onPointerCancel={() => {
 				drag.current = undefined;

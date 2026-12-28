@@ -15,7 +15,7 @@ const COOLER = 3;
 /** A 5 V supply below this is sagging. */
 export const SAG = 4.8;
 /** A camera comes up some seconds after the start: before this a missing one means nothing. */
-const STARTING_S = 120;
+export const STARTING_S = 120;
 /** A restart from here this recent explains a service's alarm. */
 const PLANNED = 3 * MINUTE;
 

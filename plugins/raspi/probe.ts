@@ -61,6 +61,18 @@ cameras() {
   echo "$found"
   for pid in $(fuser /dev/media* /dev/video* 2>/dev/null); do echo "camerauser $(ps -o args= -p "$pid" | cut -c1-200)"; done
 }
+# A Hailo chip on the PCIe bus (1e60 is Hailo's vendor id), or its driver's device file; no program started for it.
+hailo() {
+  for file in /dev/hailo[0-9]* /dev/h1x-[0-9]* /sys/bus/pci/devices/*/vendor; do
+    [ -e "$file" ] || continue
+    case "$file" in /sys/*) read -r vendor <"$file" && [ "$vendor" = 0x1e60 ] || continue ;; esac
+    echo "hailo yes"
+    return
+  done
+  echo "hailo no"
+}
+# A HAT+ made to stack with others is in a folder of its own (hat_type1).
+hat=$(cat /proc/device-tree/hat*/product 2>/dev/null | tr '\\0' ';' | sed 's/;$//; s/;/; /g')
 video=none
 asked=0
 hz=$(getconf CLK_TCK)
@@ -78,6 +90,8 @@ while :; do
   echo "disk $(df -B1 --output=target,size,used / | tail -1)"
   echo "fan $(cat /sys/devices/platform/cooling_fan/hwmon/*/fan1_input 2>/dev/null | head -1)"
   echo "volt $(vcgencmd pmic_read_adc EXT5V_V 2>/dev/null)"
+  echo "hat $hat"
+  hailo
   cameras
 ${shown}
   now=$(cut -d' ' -f1 /proc/uptime)

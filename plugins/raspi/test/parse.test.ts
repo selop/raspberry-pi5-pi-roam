@@ -25,6 +25,8 @@ describe("a sample", () => {
 			fan: 2489,
 			voltage: 5.08,
 			cameras: [{ name: "imx708", size: "4608 × 2592" }],
+			hat: "Raspberry Pi AI HAT+ 2",
+			hailo: true,
 			cameraUsers: ["camera.py"],
 			processes: [],
 			services: [
@@ -49,6 +51,16 @@ describe("a sample", () => {
 		const old = at({ throttled: "", volt: "", fan: "", temp: "" });
 		assert.deepEqual([old.throttled, old.voltage, old.fan, old.temperature], [null, null, null, null]);
 	});
+});
+
+it("tells no HAT and no Hailo chip from not knowing", () => {
+	const at = (...only: string[]) => {
+		const { hat, hailo } = parseBlock({ at: 1, lines: only }).snapshot;
+		return [hat, hailo];
+	};
+	assert.deepEqual(at(), [null, null]);
+	assert.deepEqual(at("hat ", "hailo no"), [null, false]);
+	assert.deepEqual(at("hat Sense HAT", "hailo no"), ["Sense HAT", false]);
 });
 
 it("tells no camera from no tool to look with", () => {

@@ -9,7 +9,7 @@ import type { Chip } from "./schema.ts";
  * uses it too; `Device()` needs a name, or HailoRT lets it go before the question).
  */
 export const CHIP_COMMAND = `
-echo "hat $(tr -d '\\0' 2>/dev/null </proc/device-tree/hat/product)"
+echo "hat $(cat /proc/device-tree/hat*/product 2>/dev/null | tr '\\0' ';' | sed 's/;$//; s/;/; /g')"
 for pci in /sys/bus/pci/devices/*; do
   [ "$(cat "$pci/vendor" 2>/dev/null)" = 0x1e60 ] || continue
   echo "link $(cat "$pci/current_link_speed") x$(cat "$pci/current_link_width")"

@@ -225,3 +225,18 @@ it("fits a phone: everything in sight, and a turn opens no drawer", { skip: BROW
 	assert.notEqual(await browser.evaluate(words), before);
 	assert.equal(await browser.evaluate(drawer), true, "no drawer");
 });
+
+it("draws what isn't connected as a shadow, and says so", { skip: BROWSER_SKIP }, async () => {
+	const ssh = await fakeSsh({ over: { hat: "", hailo: "no", "camera 0": "" } });
+	const { browser } = (await start(true, ssh)).page;
+	await browser.wait(`document.querySelector("[data-workbench] svg").dataset.gone === "hat camera"`);
+	const state = (part: string) =>
+		browser.evaluate<string>(`document.querySelector("[data-workbench-part=${part}]").textContent`);
+	assert.match(await state("hat"), /Not connected$/);
+	assert.match(await state("camera"), /Not connected$/);
+	const opacity = (piece: string) =>
+		browser.evaluate<string>(`getComputedStyle(document.querySelector("[data-piece=${piece}]")).opacity`);
+	assert.equal(await opacity("pi"), "1");
+	for (const piece of ["hat", "hat-cable", "screw", "camera", "camera-cable"])
+		assert.notEqual(await opacity(piece), "1");
+});

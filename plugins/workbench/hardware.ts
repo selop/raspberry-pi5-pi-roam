@@ -18,7 +18,7 @@ import {
 
 export type Part = "pi" | "hat" | "camera";
 /** The parts one can press, and what only holds them together. */
-export type Piece = Part | "cable" | "screw";
+export type Piece = Part | "hat-cable" | "camera-cable" | "screw";
 
 const BOARD: Color = [0.47, 0.1, 156];
 const HAT_BOARD: Color = [0.4, 0.085, 160];
@@ -404,6 +404,7 @@ export function offsets(open: number): Readonly<Record<Part, Vec>> {
 
 /** A ribbon `width` wide along y around `middle`, through the points of a curve (`a` to `d`, pulled by `b` and `c`). */
 function ribbon(
+	piece: Piece,
 	color: Color,
 	middle: readonly [number, number],
 	width: number,
@@ -422,7 +423,7 @@ function ribbon(
 	return points.slice(1).map((to, at) => {
 		const from = points[at]!;
 		const half = width / 2;
-		return sheet<Piece>("cable", color, [
+		return sheet<Piece>(piece, color, [
 			[from[0], from[1] - half, from[2]],
 			[from[0], from[1] + half, from[2]],
 			[to[0], to[1] + half, to[2]],
@@ -453,14 +454,14 @@ export function scene(open: number, { full, models, rise }: Load = UNKNOWN): Sol
 		...PI,
 		...posts,
 		// From the HAT's edge round to the Raspberry Pi's PCIe socket.
-		...ribbon(AMBER, [28, 28], 11, [
+		...ribbon("hat-cable", AMBER, [28, 28], 11, [
 			[1.4, up + THICK + 1.2],
 			[-13 - 6 * open, up + THICK + 1.5],
 			[-13 - 6 * open, 4],
 			[1.4, 3.4],
 		]),
 		// From under the camera to the Raspberry Pi's camera socket.
-		...ribbon(WHITE, [cy + 11, 11.2], 12, [
+		...ribbon("camera-cable", WHITE, [cy + 11, 11.2], 12, [
 			[cx + 2.4, cz + 1],
 			[cx + 4, cz - between(9, 26, open)],
 			[between(30, 40, open), between(9, 27, open)],

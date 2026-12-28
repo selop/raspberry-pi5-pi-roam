@@ -61,6 +61,19 @@
 	stroke-width: 0.9;
 }
 
+/* A part that isn't connected, with its cable and the HAT's screws: a grey shadow of itself. */
+.scene[data-gone~="hat"] :is([data-piece="hat"], [data-piece="hat-cable"], [data-piece="screw"]),
+.scene[data-gone~="camera"] :is([data-piece="camera"], [data-piece="camera-cable"]) {
+	opacity: 0.16;
+	filter: grayscale(1);
+}
+
+.scene[data-gone~="hat"] [data-lead="hat"],
+.scene[data-gone~="camera"] [data-lead="camera"] {
+	stroke: var(--semantic-color-border-secondary);
+	stroke-dasharray: 3 4;
+}
+
 .floor {
 	pointer-events: none;
 }

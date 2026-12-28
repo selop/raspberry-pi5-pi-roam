@@ -119,6 +119,8 @@ export function parseBlock({ at, lines }: Block, before?: Cpu): { snapshot: Snap
 			fan: /^\d+$/.test(text("fan")) ? Number(text("fan")) : null,
 			voltage: volt === null ? null : Math.round(Number(volt[1]) * 100) / 100,
 			cameras: values.has("cameras") ? cameras : null,
+			hat: text("hat") === "" ? null : text("hat"),
+			hailo: values.has("hailo") ? text("hailo") === "yes" : null,
 			cameraUsers: [...users],
 			processes,
 			services,

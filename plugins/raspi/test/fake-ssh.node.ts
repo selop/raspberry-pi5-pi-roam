@@ -7,6 +7,8 @@ import { delimiter, join } from "node:path";
 import { FIRST, journalLine, SECOND } from "./sample.ts";
 
 export type Fake = {
+	/** What the samples say instead, by key (`sample.ts`). */
+	readonly over?: Readonly<Record<string, string>>;
 	/** Journal lines after the first sample's. */
 	readonly lines?: readonly string[];
 	/** What a command is answered with, by a text it holds. */
@@ -15,13 +17,21 @@ export type Fake = {
 	readonly live?: string;
 };
 
-const block = ({ at, lines }: { at: number; lines: string[] }) => [`@@begin ${at}`, ...lines, "@@end"].join("\n");
+const block = ({ at, lines }: { at: number; lines: string[] }, over: Fake["over"] = {}) =>
+	[
+		`@@begin ${at}`,
+		...lines.map((line) => {
+			const key = Object.keys(over).find((each) => line.startsWith(`${each} `));
+			return key === undefined ? line : `${key} ${over[key]}`;
+		}),
+		"@@end",
+	].join("\n");
 
 /** Puts the fake first on this process's PATH; its folder. */
-export async function fakeSsh({ lines = [], answers = {}, live }: Fake = {}): Promise<string> {
+export async function fakeSsh({ over, lines = [], answers = {}, live }: Fake = {}): Promise<string> {
 	const folder = await mkdtemp(join(tmpdir(), "selop-raspi-"));
 	const log = [journalLine(1797697240000, "hello from the Pi"), ...lines].map((line) => `log ${line}\n`).join("");
-	await writeFile(join(folder, "stream"), `${block(FIRST)}\n${log}${block(SECOND)}\n`);
+	await writeFile(join(folder, "stream"), `${block(FIRST, over)}\n${log}${block(SECOND, over)}\n`);
 	const cases = await Promise.all(
 		Object.entries(answers).map(async ([part, answer], at) => {
 			await writeFile(join(folder, `answer-${at}`), answer);

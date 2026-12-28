@@ -35,6 +35,8 @@ const sample = () => {
 			"throttled throttled=0x0",
 			"disk / 62239682560 18944454656",
 			`fan ${Math.round(2400 + second * 90)}`,
+			"hat Raspberry Pi AI HAT+ 2",
+			"hailo yes",
 			"cameras yes",
 			"camera 0 : imx708 [4608x2592 10-bit RGGB] (made up)",
 			"camerauser /usr/bin/python3 camera.py",

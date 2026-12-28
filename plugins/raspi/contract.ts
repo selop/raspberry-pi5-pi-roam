@@ -90,6 +90,10 @@ export const Snapshot = obj({
 	voltage: orNull(num()),
 	/** The cameras the Raspberry Pi can use, ribbon and USB; `null` when it has no tool that lists them. */
 	cameras: orNull(arr(obj({ name: str(), size: orNull(str()) }))),
+	/** What the HAT on it calls itself (its ID chip), several with `; ` between; `null` without one, or with none that says. */
+	hat: orNull(str()),
+	/** Whether a Hailo chip is on its PCIe bus; `null` while that isn't known. */
+	hailo: orNull(bool()),
 	/** The programs using a camera now. */
 	cameraUsers: arr(str()),
 	/** The busiest processes, in percent of one core. */
