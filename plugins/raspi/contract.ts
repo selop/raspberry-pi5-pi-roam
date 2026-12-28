@@ -107,7 +107,19 @@ export const Now = obj({
 });
 export type Now = Static<typeof Now>;
 
-export const Point = obj({ cpu: orNull(num()), memory: num(), temperature: orNull(num()) });
+/** What the history keeps of a sample. `null` as in `Snapshot`. */
+export const Point = obj({
+	cpu: orNull(num()),
+	/** Percent used. */
+	memory: num(),
+	temperature: orNull(num()),
+	voltage: orNull(num()),
+	fan: orNull(num()),
+	/** Whether something throttled it then. */
+	throttled: orNull(bool()),
+	/** Whether a program used a camera then. */
+	camera: bool(),
+});
 export type Point = Static<typeof Point>;
 
 /** A journal line of a watched service; `cursor` is the journal's own id of it. */

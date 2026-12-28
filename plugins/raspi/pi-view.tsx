@@ -2,10 +2,20 @@
 // its alarms, and the services' log. While it is away the last sample stays, faded.
 import { Button } from "@earendil-works/elanor-react";
 import { formatBytes } from "@earendil-works/pi-roam/v1";
-import { ConfirmPopover, type ThingViewProps, useMessages, useWatch } from "@earendil-works/pi-roam/v1/web";
+import {
+	BoltIcon,
+	ConfirmPopover,
+	MemoryIcon,
+	type ThingViewProps,
+	useMessages,
+	useWatch,
+} from "@earendil-works/pi-roam/v1/web";
 import type { ReactNode } from "react";
 import { SAG } from "./alarms.ts";
 import type { LogLine, PiKind, Point, Service, Snapshot } from "./contract.ts";
+import { around } from "./graph-shapes.ts";
+import { Bar, Line, Strip } from "./graphs.tsx";
+import { CameraIcon, DiskIcon, FanIcon, RamIcon, SpeedIcon, ThermostatIcon } from "./icons.tsx";
 import { messages } from "./messages.ts";
 import styles from "./pi-view.module.css";
 
@@ -90,26 +100,52 @@ type NumbersProps = {
 	readonly hot: number | undefined;
 };
 
+/** The 5 V tile's ends: what the USB specification allows, and a little under the alarm. */
+const VOLTS = { from: 4.7, to: 5.3 };
+/** The fan tile's top, about what the official Active Cooler does flat out; a faster fan sets its own. */
+const RPM = 8000;
+/** The least °C between the temperature tile's ends. */
+const DEGREES = 10;
+
 function Numbers({ snapshot, history, hot = Number.POSITIVE_INFINITY }: NumbersProps) {
 	const { t } = useMessages(messages);
 	const { cpu, load, memory, temperature, throttled, voltage, fan, disk, cameras, cameraUsers } = snapshot;
 	const slowed = throttled !== null && throttled.now.length > 0;
+	const temperatures = history.map((point) => point.temperature);
+	const fans = history.map((point) => point.fan);
 	return (
 		<dl className={styles.numbers}>
-			<Figure label={t("cpu")} note={t("load", load.toFixed(2))} value={cpu === null ? "…" : `${cpu} %`}>
-				<Sparkline max={100} values={history.map((point) => point.cpu)} />
-			</Figure>
-			<Figure label={t("memory")} value={t("of", formatBytes(memory.used), formatBytes(memory.total))}>
-				<Sparkline max={100} values={history.map((point) => point.memory)} />
-			</Figure>
+			<Figure
+				graph={<Line from={0} to={100} values={history.map((point) => point.cpu)} />}
+				icon={<MemoryIcon size={ICON} />}
+				label={t("cpu")}
+				note={t("load", load.toFixed(2))}
+				value={cpu === null ? "…" : `${cpu} %`}
+			/>
+			<Figure
+				graph={<Line from={0} to={100} values={history.map((point) => point.memory)} />}
+				icon={<RamIcon size={ICON} />}
+				label={t("memory")}
+				value={t("of", formatBytes(memory.used), formatBytes(memory.total))}
+			/>
 			{temperature === null ? null : (
-				<Figure bad={temperature >= hot} label={t("temperature")} value={`${temperature} °C`}>
-					<Sparkline values={history.map((point) => point.temperature)} />
-				</Figure>
+				<Figure
+					bad={temperature >= hot}
+					graph={<Line {...around(temperatures, DEGREES)} limit={hot} values={temperatures} />}
+					icon={<ThermostatIcon size={ICON} />}
+					label={t("temperature")}
+					value={`${temperature} °C`}
+				/>
 			)}
 			{throttled === null ? null : (
 				<Figure
 					bad={slowed}
+					graph={
+						<span className={styles.bad}>
+							<Strip values={history.map((point) => point.throttled)} />
+						</span>
+					}
+					icon={<SpeedIcon size={ICON} />}
 					label={t("throttling")}
 					value={
 						slowed
@@ -120,10 +156,27 @@ function Numbers({ snapshot, history, hot = Number.POSITIVE_INFINITY }: NumbersP
 					}
 				/>
 			)}
-			{voltage === null ? null : <Figure bad={voltage < SAG} label={t("power")} value={`${voltage.toFixed(2)} V`} />}
-			{fan === null ? null : <Figure label={t("fan")} value={`${fan} rpm`} />}
+			{voltage === null ? null : (
+				<Figure
+					bad={voltage < SAG}
+					graph={<Line {...VOLTS} limit={SAG} values={history.map((point) => point.voltage)} />}
+					icon={<BoltIcon size={ICON} />}
+					label={t("power")}
+					value={`${voltage.toFixed(2)} V`}
+				/>
+			)}
+			{fan === null ? null : (
+				<Figure
+					graph={<Line from={0} to={Math.max(RPM, ...fans.map((rpm) => rpm ?? 0))} values={fans} />}
+					icon={<FanIcon size={ICON} />}
+					label={t("fan")}
+					value={`${fan} rpm`}
+				/>
+			)}
 			{cameras === null ? null : (
 				<Figure
+					graph={cameras.length === 0 ? null : <Strip values={history.map((point) => point.camera)} />}
+					icon={<CameraIcon size={ICON} />}
 					label={t("camera")}
 					note={
 						cameras.length === 0
@@ -138,50 +191,39 @@ function Numbers({ snapshot, history, hot = Number.POSITIVE_INFINITY }: NumbersP
 					}
 				/>
 			)}
-			<Figure label={t("disk")} value={t("of", formatBytes(disk.used), formatBytes(disk.size))} />
+			<Figure
+				graph={<Bar share={disk.size === 0 ? 0 : disk.used / disk.size} />}
+				icon={<DiskIcon size={ICON} />}
+				label={t("disk")}
+				value={t("of", formatBytes(disk.used), formatBytes(disk.size))}
+			/>
 		</dl>
 	);
 }
 
+const ICON = 18;
+
 type FigureProps = {
+	readonly icon: ReactNode;
 	readonly label: string;
 	readonly value: string;
 	readonly note?: string;
 	readonly bad?: boolean;
-	readonly children?: ReactNode;
+	readonly graph: ReactNode;
 };
 
-function Figure({ label, value, note, bad = false, children }: FigureProps) {
+function Figure({ icon, label, value, note, bad = false, graph }: FigureProps) {
 	return (
-		<div className={styles.number}>
-			<dt className={styles.quiet}>{label}</dt>
+		<div className={styles.number} data-bad={bad ? "" : undefined}>
+			<dt className={styles.label}>
+				{icon}
+				{label}
+			</dt>
 			<dd className={bad ? styles.bad : undefined}>
 				{value} {note === undefined ? null : <span className={styles.quiet}>{note}</span>}
-				{children}
 			</dd>
+			<dd className={styles.graph}>{graph}</dd>
 		</div>
-	);
-}
-
-const WIDTH = 120;
-const HEIGHT = 20;
-
-/** The values as a line, from 0 to `max`, or between their own ends without one. */
-function Sparkline({ values, max }: { readonly values: readonly (number | null)[]; readonly max?: number }) {
-	const known = values.filter((value) => value !== null);
-	if (known.length < 2) return null;
-	const bottom = max === undefined ? Math.min(...known) : 0;
-	const span = Math.max((max ?? Math.max(...known)) - bottom, 1);
-	const step = WIDTH / (values.length - 1);
-	const points = values.flatMap((value, at) =>
-		value === null
-			? []
-			: [`${(at * step).toFixed(1)},${(HEIGHT - 1 - ((value - bottom) / span) * (HEIGHT - 2)).toFixed(1)}`],
-	);
-	return (
-		<svg aria-hidden="true" className={styles.line} preserveAspectRatio="none" viewBox={`0 0 ${WIDTH} ${HEIGHT}`}>
-			<polyline points={points.join(" ")} />
-		</svg>
 	);
 }
 

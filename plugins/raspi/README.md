@@ -30,6 +30,10 @@ second (records for programs, `[TAG] {json}`, stay out of the log). After a drop
 kernel's video devices change and once a minute; who uses one, only for programs of the SSH user. What a model doesn't tell (the 5 V supply before
 the Pi 5, a fan) is left out. System services' logs need the SSH user in the `systemd-journal` or `adm` group.
 
+The tiles draw those numbers' last 30 minutes: CPU and memory from 0 to 100 %, the temperature between its own ends (at
+least 10° apart), the 5 V supply from 4.7 to 5.3 V, the fan from 0 to 8000 rpm or its fastest. A dashed line is where an
+alarm starts. Throttling and the camera show a strip, filled while it was throttled or in use; the disk, how full it is.
+
 The last 30 minutes of numbers and 200 log lines are in memory: they start anew when Pi or this plugin restarts, or
 its settings change. Settings and the last 50 alarms are stored.
 
