@@ -247,6 +247,12 @@ export function newestOf(records: readonly SeesRecord[]): Sight["newest"] {
 	return newest?.kind === "result" ? { t: newest.t, source: newest.source, result: newest.result } : null;
 }
 
+/** Whether the program found something since it last started: an older run's results say nothing about now. */
+export function foundInThisRun(records: readonly SeesRecord[]): boolean {
+	const started = records.findLast(({ kind }) => kind === "start")?.t ?? Number.NEGATIVE_INFINITY;
+	return (newestOf(records)?.t ?? Number.NEGATIVE_INFINITY) >= started && records.at(-1)?.kind !== "end";
+}
+
 /**
  * `[HAILO] loaded YOLOv11m + Qwen3-VL-2B (HailoRT 5.5.0) in 9.2 s` and `[HAILO] unloaded`: what is on the chip;
  * `undefined` for any other line.

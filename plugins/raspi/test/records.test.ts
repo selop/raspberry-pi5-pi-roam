@@ -2,7 +2,16 @@
 // and what is dropped when there are too many.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { isFor, loadedOf, newestOf, recordOf, type SeesRecord, sessionsOf, withRecords } from "../sight/records.ts";
+import {
+	foundInThisRun,
+	isFor,
+	loadedOf,
+	newestOf,
+	recordOf,
+	type SeesRecord,
+	sessionsOf,
+	withRecords,
+} from "../sight/records.ts";
 import { lineOf, records } from "./sight-sample.ts";
 
 const read = (all: readonly Record<string, unknown>[]) =>
@@ -155,4 +164,11 @@ it("reads what the chip runs", () => {
 	});
 	assert.equal(loadedOf({ at, text: "[HAILO] unloaded" }), null);
 	assert.equal(loadedOf({ at, text: "[HailoRT] loaded" }), undefined);
+});
+
+it("knows a run's own results from an older one's", () => {
+	const poses = ALL.filter(isFor("poses"));
+	assert.deepEqual([foundInThisRun(ALL), foundInThisRun(poses), foundInThisRun([])], [true, false, false]);
+	const again = read([{ kind: "start", src: "watch", t: 100_000 }]).map((each) => ({ ...each, cursor: "again" }));
+	assert.equal(foundInThisRun(withRecords(ALL, again)), false);
 });

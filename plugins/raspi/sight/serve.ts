@@ -21,6 +21,7 @@ import { type LogLine, PiId, PiKind } from "../contract.ts";
 import { CHIP_COMMAND, chipOf } from "./chip.ts";
 import { CameraId, type SightPlugin } from "./define.ts";
 import {
+	foundInThisRun,
 	HAILO,
 	isFor,
 	loadedOf,
@@ -89,7 +90,9 @@ export function serveSight(
 					link.online.value &&
 					!records.some(isReplayOf(record));
 				take([line], live);
-				const still = line.text.startsWith(STILL) && link.online.value && now.value.newest !== null;
+				// A program says only what changed: whatever else it says, what it found last in this run holds.
+				const talks = line.text.startsWith(STILL) || record?.kind === "result" || record?.kind === "about";
+				const still = talks && link.online.value && foundInThisRun(records);
 				if (still && !now.value.live) now.set({ ...now.value, live: true });
 				if (live || still) {
 					clearTimeout(quiet);
