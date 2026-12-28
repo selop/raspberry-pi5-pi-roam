@@ -28,6 +28,7 @@ import {
 	recordOf,
 	SEES,
 	type SeesRecord,
+	STILL,
 	sessionsOf,
 	withRecords,
 } from "./records.ts";
@@ -91,7 +92,9 @@ export function serveSight(
 					link.online.value &&
 					!records.some(isReplayOf(record));
 				take([line], live);
-				if (live) {
+				const still = line.text.startsWith(STILL) && link.online.value && now.value.newest !== null;
+				if (still && !now.value.live) now.set({ ...now.value, live: true });
+				if (live || still) {
 					clearTimeout(quiet);
 					quiet = setTimeout(() => now.set({ ...now.value, live: false }), LIVE_MS);
 				}

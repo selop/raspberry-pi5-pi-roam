@@ -1,8 +1,8 @@
 # Starter: a camera program for the Hailo-10H
 
 A small program to build on. It looks through the camera twice a second, does one or more of four things on the Hailo chip, and
-says what it found as text ([the records](../docs/records.md)), which the plugins draw. With a vision model it describes a frame now
-and then. No picture is saved, sent or logged.
+says what it found as text ([the records](../docs/records.md)), which the plugins draw. With a vision model it describes a frame every
+30 seconds (`--describe-every`). No picture is saved, sent or logged.
 
 | `--task` | Finds | Plugin | Model |
 | --- | --- | --- | --- |
@@ -48,7 +48,7 @@ depth: the installer downloads that one from Hailo's model zoo.
 
 **Descriptions** need a vision model compiled for the Hailo-10H, such as Qwen3-VL-2B-Instruct from Hailo's GenAI model zoo
 (about 3 GB, for the same HailoRT version as yours). Put its `.hef` on the Raspberry Pi and add `--vlm path/to/it.hef`. Results
-pause for the seconds it looks: all models share one chip.
+pause for the 5 to 8 seconds it looks: all models share one chip.
 
 **A Hailo-8 or 8L** (the first AI HAT+) has other model files: name them with `--detection-model` and its like, such as
 `/usr/share/hailo-models/yolov8s_h8l.hef`. It runs no vision model, and nobody tried it with this program yet.

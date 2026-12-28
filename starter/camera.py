@@ -29,6 +29,11 @@ TASKS = ("detection", "pose", "segmentation", "depth")
 SOURCE = "camera"
 FRAME = (640, 360)          # width and height of a frame, the camera's whole 16:9 view
 EVERY = 0.5                 # seconds between two looks
+STILL = 4.0                 # seconds without a change after which a [STILL] line says so; the plugins call 5 s live
+MOVED = 0.03                # what counts as a change: a box moving this share of the frame,
+SWUNG = 0.06                # a body point this much,
+DEEPER = 16                 # a depth map this much on average, of 0 to 255,
+WEAK = 0.55                 # or something coming or going that is surer than this: weaker ones flicker
 QUESTION = "Describe what you see in one short sentence."
 
 
@@ -96,7 +101,7 @@ class Real:
         picture = numpy.ascontiguousarray(cv2.resize(frame, (width, height), interpolation=cv2.INTER_AREA))
         prompt = [{"role": "user", "content": [{"type": "image"}, {"type": "text", "text": QUESTION}]}]
         self.vlm.clear_context()
-        with self.vlm.generate(prompt=prompt, frames=[picture], max_generated_tokens=48, do_sample=False) as words:
+        with self.vlm.generate(prompt=prompt, frames=[picture], max_generated_tokens=32, do_sample=False) as words:
             yield from words
 
     def close(self) -> None:
@@ -153,6 +158,32 @@ class Pretend:
         pass
 
 
+def changed(before: dict, now: dict) -> bool:
+    """Whether a result says something new. A still room needs no line in the log twice a second."""
+    if now["kind"] == "depth":
+        old, new = bytes.fromhex(before["cells"]), bytes.fromhex(now["cells"])
+        return len(old) != len(new) or sum(abs(a - b) for a, b in zip(old, new)) > DEEPER * len(new)
+
+    def apart(one: dict, other: dict) -> float:
+        """How far two things of a kind are from each other: 1 is where it counts."""
+        boxes = max(abs(a - b) for a, b in zip(one["box"], other["box"])) / MOVED
+        points = (max(abs(x - u), abs(y - v)) / SWUNG for (x, y, sure), (u, v, certain)
+                  in zip(one.get("points", ()), other.get("points", ())) if min(sure, certain) >= 0.5)
+        return max(boxes, *points, 0)
+
+    left = list(before["things"])
+    for thing in now["things"]:
+        same = [other for other in left if other.get("label") == thing.get("label")]
+        if same:
+            nearest = min(same, key=lambda other: apart(thing, other))
+            left.remove(nearest)
+            if apart(thing, nearest) > 1:
+                return True
+        elif thing["score"] >= WEAK:
+            return True
+    return any(thing["score"] >= WEAK for thing in left)
+
+
 def describe(eyes, frame, taken: int) -> None:
     started, first, words = time.monotonic(), None, []
     for word in eyes.describe(frame):
@@ -167,16 +198,26 @@ def look(eyes, tasks: list[str], stop: threading.Event, seconds: float, describe
     """Looks until `stop`, or for `seconds` (0: on and on)."""
     begun = time.monotonic()
     described = -math.inf
+    said: dict[str, dict] = {}              # the last result said of each task
+    spoke = begun
     sees("start")
     try:
         while not stop.is_set() and (seconds == 0 or time.monotonic() - begun < seconds):
             looked = time.monotonic()
             frame, taken = eyes.frame(), now_ms()
+            due = eyes.vlm and looked - described >= describe_every
             for task in tasks:
-                sees(**{"t": taken, **eyes.run(task, frame)})
-            if eyes.vlm and looked - described >= describe_every:
+                result = eyes.run(task, frame)
+                # A described frame's results are always said: the plugins show them beside the words.
+                if due or task not in said or changed(said[task], result):
+                    said[task], spoke = result, looked
+                    sees(**{"t": taken, **result})
+            if looked - spoke >= STILL:
+                spoke = looked
+                log("[STILL] " + json.dumps({"src": SOURCE, "t": taken}, separators=(",", ":")))
+            if due:
                 described = looked
-                describe(eyes, frame, taken)
+                describe(eyes, frame, taken)   # the other models wait: Python and the chip are busy with the words
             stop.wait(max(0.0, looked + EVERY - time.monotonic()))
     finally:
         sees("end")
@@ -197,7 +238,7 @@ def main() -> int:
     for task in TASKS:
         parser.add_argument(f"--{task}-model", metavar="HEF", help=f"another model file for {task}, of the same family")
     parser.add_argument("--vlm", metavar="HEF", help="a vision model, for descriptions")
-    parser.add_argument("--describe-every", type=float, default=15, metavar="SECONDS")
+    parser.add_argument("--describe-every", type=float, default=30, metavar="SECONDS")
     parser.add_argument("--min-score", type=float, default=0.45)
     parser.add_argument("--seconds", type=float, default=0, help="stop after this long (0: never)")
     args = parser.parse_args()

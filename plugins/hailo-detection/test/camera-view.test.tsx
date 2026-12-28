@@ -57,3 +57,12 @@ it("follows live boxes, and says what to check when the chip is gone", async () 
 	await page.screen.findByRole("img", { name: "Recognised: cat 90 %" });
 	await page.screen.findByText(/No Hailo on the PCIe bus/);
 });
+
+it("stays live while the program says that nothing changes", async () => {
+	const page = await cameraPage({
+		live: "plugins/hailo-detection/test/still-pi.mjs",
+		answers: { SEES: past.join("\n"), "0x1e60": "" },
+	});
+	await page.screen.findByText("Now");
+	assert.equal(page.screen.getAllByRole("img", { name: "Recognised: dog 86 %" }).length, 2, "and its thumbnail");
+});

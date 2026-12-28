@@ -59,7 +59,7 @@ class Models(unittest.TestCase):
         outline = np.array(couch["outline"])
         self.near(outline.min(axis=0), [160 / 640, 80 / 360], 0.02)
         self.near(outline.max(axis=0), [320 / 640, 240 / 360], 0.02)
-        self.assertLessEqual(len(outline), 60)
+        self.assertLessEqual(len(outline), 30)
 
     def test_depth_is_00_near_and_ff_far(self):
         output = np.full((256, 320, 1), -3, np.float32)         # far

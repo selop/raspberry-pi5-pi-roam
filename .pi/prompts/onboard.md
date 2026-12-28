@@ -53,6 +53,7 @@ Nothing here uses a microphone, a speaker or a screen yet: say so if I have them
 
 Suggest the services to watch: from `user_service` and `system_service`, those that are mine and `active` or `failed`.
 Leave system services out of the log's promise when there is no `system_logs`.
+Keep the ones a monitor watches already.
 
 Offer the starter camera program (`starter/README.md`) by this table:
 
@@ -64,6 +65,9 @@ Offer the starter camera program (`starter/README.md`) by this table:
 
 `TASKS` are the use cases I pick, with commas: `detection`, `pose`, `segmentation`, `depth`. Depth's model is the only one that isn't in
 `hailo-models`: the installer downloads 12 MB from Hailo's model zoo.
+
+A service of mine that is stopped now but starts with the Raspberry Pi may want the camera or the chip too: ask me, before the program
+and it meet at the next start.
 
 Then show me the whole plan in a few lines (plugins, services, camera program) and ask me for one yes. The camera program is
 the only part that puts something on the Raspberry Pi: say so, and let me leave it out.

@@ -198,7 +198,7 @@ def outlined(outputs, size, width: int, min_score: float) -> list[dict]:
 
 
 def outline_of(mask, box, width: int):
-    """The mask's largest piece inside the box, as at most 60 points in the square's pixels."""
+    """The mask's largest piece inside the box, as at most 30 points in the square's pixels."""
     scale = width / mask.shape[1]
     left, top = np.maximum(np.floor(box[:2] / scale), 0).astype(int)
     right, bottom = np.maximum(np.ceil(box[2:] / scale), 0).astype(int)
@@ -208,7 +208,7 @@ def outline_of(mask, box, width: int):
     if not pieces:
         return None
     piece, slack = max(pieces, key=cv2.contourArea), 0.5
-    while len(points := cv2.approxPolyDP(piece, slack, True)) > 60:
+    while len(points := cv2.approxPolyDP(piece, slack, True)) > 30:
         slack *= 1.5
     return (points[:, 0].astype(np.float32) + 0.5) * scale if len(points) >= 3 else None
 

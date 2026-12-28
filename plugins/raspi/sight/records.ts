@@ -4,6 +4,8 @@ import { SESSIONS_MAX } from "./schema.ts";
 
 /** What a record's line starts with. */
 export const SEES = "[SEES] ";
+/** What a line starts with that says nothing changed since the last results: they are live still. */
+export const STILL = "[STILL] ";
 /** What the lines about the chip's models start with. */
 export const HAILO = "[HAILO] ";
 
