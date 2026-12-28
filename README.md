@@ -1,5 +1,10 @@
 # Raspberry Pi 5 + AI HAT+ 2 + Pi Roam
 
+[![A Raspberry Pi 5, its AI HAT+ 2 and its camera on Pi Roam's start screen, taken apart, each with a label](plugins/workbench/demo.webp)](plugins/workbench/README.md)
+
+**On the board:** [Raspberry Pi 5](plugins/raspi/README.md), how it is doing · [AI HAT+ 2](#the-plugins), four use cases on its
+chip · [Camera Module 3](plugins/hailo-detection/README.md), what it sees
+
 A starter pack for building things on a Raspberry Pi 5 with an AI HAT+ 2 (the Hailo-10H chip), with
 [Pi Roam](https://pi.dev) beside you: a prompt that finds out what you have and sets it up, a small camera program to
 build on, and plugins that show how the board is doing and what the chip sees.
@@ -50,10 +55,9 @@ works, step by step from the HAT to HailoRT. Any program can feed them: [the rec
 | [`selop.hailo-segmentation`](plugins/hailo-segmentation/README.md) | the outline of each thing |
 | [`selop.hailo-depth`](plugins/hailo-depth/README.md) | how far everything is |
 
-**Hardware on the start screen** (`selop.workbench`): the Raspberry Pi 5, its HAT and its camera, to turn, take apart and press:
-each part opens its plugin. [More](plugins/workbench/README.md).
-
-![The three parts, taken apart, with their cables and labels](plugins/workbench/demo.webp)
+**Hardware on the start screen** (`selop.workbench`), the picture at the top: the Raspberry Pi 5, its HAT and its camera, to turn,
+take apart and press: each part opens its plugin. **Hardware** in the title bar leads there from every page and says how the
+Raspberry Pi is doing. [More](plugins/workbench/README.md).
 
 **Circuit board look** (`selop.circuit-board`): Pi's own pages as a Raspberry Pi 5, with round corners, solder mask green and gold
 traces. [More](plugins/circuit-board/README.md).
