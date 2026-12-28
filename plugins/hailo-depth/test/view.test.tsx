@@ -17,8 +17,12 @@ const RESULT = { kind: "depth", columns: 2, rows: 1, cells: "00ff" };
 
 it("draws what was found", async () => {
 	const t = 1797690000000;
-	const line = journalLine(t, lineOf({ src: "camera", t, ...RESULT }));
-	folder = await fakeSsh({ answers: { SEES: line, "0x1e60": "" } });
+	// The program does several things at once: the newest result is another plugin's.
+	const other = { kind: "boxes", things: [{ label: "chair", score: 0.7, box: [0, 0, 0.1, 0.1] }] };
+	const lines = [RESULT, other].map((found, at) =>
+		journalLine(t + at, lineOf({ src: "camera", t: t + at, ...found })),
+	);
+	folder = await fakeSsh({ answers: { SEES: lines.join("\n"), "0x1e60": "" } });
 	const page = await componentPage({ as: "owner" });
 	const input = { host: "pi@raspi", services: [{ name: "my-app", user: true }] };
 	const pi = await page.make(PiKind, { name: "Pi", input });

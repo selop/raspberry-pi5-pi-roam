@@ -70,10 +70,7 @@ export function serveSight(
 			let quiet: ReturnType<typeof setTimeout> | undefined;
 			const take = (lines: readonly LogLine[], live: boolean) => {
 				const before = records;
-				records = withRecords(
-					records,
-					lines.flatMap((line) => recordOf(line) ?? []),
-				);
+				records = withRecords(records, lines.flatMap((line) => recordOf(line) ?? []).filter(isFor(use)));
 				const loaded = lines.map(loadedOf).findLast((each) => each !== undefined);
 				if (records === before && loaded === undefined) return;
 				now.set({
