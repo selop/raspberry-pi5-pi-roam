@@ -19,7 +19,8 @@ Drag the picture sideways to turn it. **Put together** and **Take apart** are re
 the labels: they are links and buttons. On a phone they stand under the picture, which makes room while you type.
 
 **Hardware** in the window's title bar leads here from every page: to the project your newest monitored Raspberry Pi is in (a
-camera's, without one), or to the start screen when it is in none.
+camera's, without one), or to the start screen when it is in none. It says how that Raspberry Pi is doing: its temperature, amber from 5° under the
+alarm temperature and red from there on, or in words that it is unreachable, throttled or short of power.
 
 The picture always shows these three parts, whatever yours has.
 

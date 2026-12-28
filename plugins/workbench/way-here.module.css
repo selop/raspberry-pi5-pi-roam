@@ -1,0 +1,12 @@
+/* The Raspberry Pi's health beside the title bar's link. */
+.health {
+	font-variant-numeric: tabular-nums;
+}
+
+.health[data-level="warning"] {
+	color: var(--semantic-color-text-warning);
+}
+
+.health[data-level="bad"] {
+	color: var(--semantic-color-text-negative);
+}

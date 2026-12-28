@@ -18,7 +18,7 @@ import {
 	thingsStore,
 } from "@earendil-works/pi-roam/v1/testing";
 import { PiKind } from "../../raspi/contract.ts";
-import { fakeSsh, removeFake } from "../../raspi/test/fake-ssh.node.ts";
+import { fakeSsh, removeFake, takeDown } from "../../raspi/test/fake-ssh.node.ts";
 
 const plugins = ["raspi", "hailo-detection", "hailo-pose", "hailo-segmentation", "hailo-depth", "workbench"].map(
 	(name) => fileURLToPath(new URL(`../../${name}`, import.meta.url)),
@@ -33,9 +33,9 @@ afterEach(async () => {
 	folder = undefined;
 });
 
-/** The start screen, one monitored Raspberry Pi in its place when `made`; the monitor's id. */
-async function start(made: boolean): Promise<{ readonly page: OpenedPage; readonly pi: string }> {
-	folder = await fakeSsh();
+/** The start screen, one monitored Raspberry Pi in its place when `made`, reached by the fake `ssh` given; the monitor's id. */
+async function start(made: boolean, ssh?: string): Promise<{ readonly page: OpenedPage; readonly pi: string }> {
+	folder = ssh ?? (await fakeSsh());
 	const opened = await openPage(
 		{
 			plugins,
@@ -129,7 +129,17 @@ it("leads from any page to the project the hardware is in", { skip: BROWSER_SKIP
 	}, context);
 	await page.open("/?app=pi.home.app");
 	await browser.wait(`document.querySelector("${WAY}")?.href.includes("${project}")`);
+	await browser.wait(`document.querySelector("${WAY} [data-level=good]")?.textContent === "52 °C"`);
 	await browser.click(WAY);
 	await browser.wait(`document.querySelector("[data-coding-project='${project}'] [data-workbench] [data-piece=pi]")`);
 	await browser.wait(`document.querySelector("[data-workbench-part=pi]").textContent.includes("51.7 °C")`);
+});
+
+it("says in the title bar that the Raspberry Pi is unreachable", { skip: BROWSER_SKIP }, async () => {
+	folder = await fakeSsh();
+	await takeDown(folder);
+	const { page } = await start(true, folder);
+	await page.browser.wait(
+		`document.querySelector("[data-workbench-way] [data-level=bad]")?.textContent === "Unreachable"`,
+	);
 });
