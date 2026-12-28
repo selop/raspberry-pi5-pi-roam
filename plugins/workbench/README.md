@@ -11,12 +11,24 @@ screen, in place of Pi's mark. Each part leads to its plugin.
 | the Camera Module 3 | [Object detection](../hailo-detection/README.md) |
 | the AI HAT+ 2 | a choice of the four use cases that run on the Hailo chip |
 
+## What is on the chip
+
+With a use case set up, the HAT shows what the Hailo chip holds right now:
+
+- **The models**, as plates over the chip: language models (LLMs, and VLMs, which see too) in raspberry with their name, the
+  others in gold. The label names the language models, and pressing it lists them all. They are what the camera program last said it loaded
+  ([`[HAILO] loaded …`](../../docs/records.md)), as long as a program holds the chip. Is that service not watched by the monitor, or
+  doesn't it say so, only the memory shows.
+- **The memory**, on the HAT's two memory chips and as a bar in the label: what the chip itself measures, everything in it
+  counted (a Hailo-10H; asked every 30 seconds while the picture shows). It doesn't tell how much each model takes.
+
 What isn't set up yet opens its form instead, where you may make one. Several of a kind (two monitored Raspberry Pis, say) come
 up as a choice. The parts lead to what is in the place chosen under the question, above it and everywhere below it,
 sessions included, and only to what you may open.
 
 Drag the picture sideways to turn it. **Put together** and **Take apart** are remembered on the device. With a keyboard, use
-the labels: they are links and buttons. On a phone they stand under the picture, which makes room while you type.
+the labels: they are links and buttons. On a phone they stand in a row under the
+picture, which is cut close to the hardware; it makes room while you type, and on a phone held sideways only the labels stay.
 
 **Hardware** in the window's title bar leads here from every page: to the project your newest monitored Raspberry Pi is in (a
 camera's, without one), or to the start screen when it is in none. It says how that Raspberry Pi is doing: its temperature, amber from 5° under the
@@ -26,6 +38,7 @@ The picture always shows these three parts, whatever yours has.
 
 ## Change it
 
-`hardware.ts` has the parts in millimetres, `solids.ts` draws them (no 3D library), `targets.ts` says where each part leads. The
+`hardware.ts` has the parts in millimetres, `solids.ts` draws them (no 3D library), `targets.ts` says where each part leads, and
+`chip.ts` tells language models from the others by their names. The
 scene comes in through the composer's `below` slot and moves to the top of the start block, found by its
 `data-coding-start-composer`: should an update of Pi rename that, it shows under the message field instead.

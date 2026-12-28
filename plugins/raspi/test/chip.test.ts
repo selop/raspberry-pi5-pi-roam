@@ -16,8 +16,12 @@ it("reads a working chip", () => {
 		architecture: "HAILO10H",
 		firmware: "5.5.0",
 		runtime: "5.5.0",
+		memory: { used: 4588960 * 1024, total: 7395212 * 1024 },
 		error: null,
 	});
+	// A chip that couldn't tell, and one without memory of its own.
+	assert.equal(chipOf(CHIP.replace(/memory .*/, "memory -1 -1")).memory, null);
+	assert.equal(chipOf(CHIP.replace(/memory .*\n/, "")).memory, null);
 });
 
 it("names the step that breaks", () => {

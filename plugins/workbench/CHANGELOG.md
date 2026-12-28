@@ -4,3 +4,5 @@
 
 - First version.
 - **Hardware** in the title bar leads to the picture from every page, and says how the Raspberry Pi is doing.
+- The HAT shows the models on the Hailo chip, language models by name, and how full the chip's memory is.
+- On a phone the hardware fills the width with its labels in one row, and turning it no longer opens the sidebar.

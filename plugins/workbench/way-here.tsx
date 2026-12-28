@@ -54,7 +54,7 @@ function WayHere({ pi }: { readonly pi: WorkspaceId }) {
 				href={href}
 				iconStart={<MemoryIcon />}
 			>
-				{t("hardware")}
+				<span className={styles.name}>{t("hardware")}</span>
 				{watched === undefined ? null : <Health pi={watched.row as PiId} workspace={watched.parent} />}
 			</ButtonLink>
 		</TitleBarItem>

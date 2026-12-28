@@ -124,6 +124,8 @@ export const Chip = obj({
 	firmware: orNull(str()),
 	/** The HailoRT installed; it has to fit the driver and the firmware. */
 	runtime: orNull(str()),
+	/** The chip's own memory, in bytes, all that is in it counted; `null` for a chip without any, or one that didn't say. */
+	memory: orNull(obj({ used: num(), total: num() })),
 	/** Why it didn't identify itself, in hailortcli's words. */
 	error: orNull(str()),
 });

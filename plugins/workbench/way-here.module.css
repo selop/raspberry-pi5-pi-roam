@@ -10,3 +10,15 @@
 .health[data-level="bad"] {
 	color: var(--semantic-color-text-negative);
 }
+
+/* A phone's bar has room for the chip and its temperature; the word stays for who hears the page. */
+@media (width < 48rem) {
+	.name:has(~ .health) {
+		position: absolute;
+		inline-size: 1px;
+		block-size: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+}

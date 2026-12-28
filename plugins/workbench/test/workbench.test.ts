@@ -15,10 +15,14 @@ import {
 	type OpenedPage,
 	openPage,
 	owner,
+	PHONE,
 	thingsStore,
 } from "@earendil-works/pi-roam/v1/testing";
-import { PiKind } from "../../raspi/contract.ts";
+import { detection } from "../../hailo-detection/contract.ts";
+import { type PiId, PiKind } from "../../raspi/contract.ts";
 import { fakeSsh, removeFake, takeDown } from "../../raspi/test/fake-ssh.node.ts";
+import { journalLine } from "../../raspi/test/sample.ts";
+import { CHIP } from "../../raspi/test/sight-sample.ts";
 
 const plugins = ["raspi", "hailo-detection", "hailo-pose", "hailo-segmentation", "hailo-depth", "workbench"].map(
 	(name) => fileURLToPath(new URL(`../../${name}`, import.meta.url)),
@@ -34,7 +38,11 @@ afterEach(async () => {
 });
 
 /** The start screen, one monitored Raspberry Pi in its place when `made`, reached by the fake `ssh` given; the monitor's id. */
-async function start(made: boolean, ssh?: string): Promise<{ readonly page: OpenedPage; readonly pi: string }> {
+async function start(
+	made: boolean,
+	ssh?: string,
+	watched = false,
+): Promise<{ readonly page: OpenedPage; readonly pi: string }> {
 	folder = ssh ?? (await fakeSsh());
 	const opened = await openPage(
 		{
@@ -51,7 +59,7 @@ async function start(made: boolean, ssh?: string): Promise<{ readonly page: Open
 		const workspace = await things.pi({}, ctx);
 		if (!made) return { place: workspace, pi: "" };
 		const by = { kind: "person", person: opened.as.person } as const;
-		const input = { host: "pi@pi5.local" };
+		const input = { host: "pi@pi5.local", services: watched ? [{ name: "my-app", user: true }] : [] };
 		const { thing } = await makeThing(things, PiKind, { workspace, name: "Raspberry Pi 5", input, by }, ctx);
 		return { place: workspace, pi: thing };
 	}, context);
@@ -142,4 +150,78 @@ it("says in the title bar that the Raspberry Pi is unreachable", { skip: BROWSER
 	await page.browser.wait(
 		`document.querySelector("[data-workbench-way] [data-level=bad]")?.textContent === "Unreachable"`,
 	);
+});
+
+/** What the starter's camera program said on a Raspberry Pi with all four use cases and a vision model. */
+const LOADED =
+	"[HAILO] loaded yolov11m_h10 + yolov8s_pose_h10 + yolov5n_seg_h10 + scdepthv3 + Qwen3-VL-2B-Instruct (HailoRT 5.5.0) in 9.8 s";
+
+/** The start screen with a camera on the monitored Raspberry Pi, whose chip answers `chip`. */
+async function withCamera(chip: string, watched = true): Promise<OpenedPage> {
+	const ssh = await fakeSsh({ answers: { SEES: "", "[HAILO": journalLine(1798487666000, LOADED), "0x1e60": chip } });
+	const { page, pi } = await start(true, ssh, watched);
+	await page.server.host.root(async (ctx) => {
+		const things = await ctx.get(Things, {});
+		const workspace = await things.pi({}, ctx);
+		const by = { kind: "person", person: page.as.person } as const;
+		await makeThing(things, detection.Kind, { workspace, name: "Camera", input: { pi: pi as PiId }, by }, ctx);
+	}, context);
+	return page;
+}
+
+it("shows what is on the Hailo chip and how full its memory is", { skip: BROWSER_SKIP }, async () => {
+	const { browser } = await withCamera(CHIP);
+	await browser.wait(`document.querySelector("[data-workbench-load]")`);
+	const label = await browser.evaluate<string>(`document.querySelector("[data-workbench-load]").innerText`);
+	assert.deepEqual(label.split("\n"), ["Qwen3-VL-2B", "+ 4 models · 4.7 of 7.6 GB"]);
+	// Its name is on its plate, too.
+	await browser.wait(
+		`[...document.querySelectorAll("[data-piece=hat] text")].some((words) => words.textContent === "Qwen3-VL-2B")`,
+	);
+	await browser.click("[data-workbench-part=hat] button");
+	await browser.wait(`document.querySelector("[data-workbench-models]")`);
+	const models = `[...document.querySelectorAll("[data-workbench-models] li")].map((each) => each.textContent)`;
+	assert.deepEqual(await browser.evaluate(models), [
+		"yolov11m",
+		"yolov8s_pose",
+		"yolov5n_seg",
+		"scdepthv3",
+		"Qwen3-VL-2B",
+	]);
+});
+
+it("doesn't believe a program that is gone", { skip: BROWSER_SKIP }, async () => {
+	const { browser } = await withCamera(CHIP.replace(/user .*\n/, "").replace(/memory \d+/, "memory 700000"));
+	await browser.wait(`document.querySelector("[data-workbench-load]")`);
+	const label = await browser.evaluate<string>(`document.querySelector("[data-workbench-load]").innerText`);
+	assert.deepEqual(label.split("\n"), ["No model loaded", "0.7 of 7.6 GB"]);
+});
+
+it("claims no models it wasn't told of", { skip: BROWSER_SKIP }, async () => {
+	const { browser } = await withCamera(CHIP, false);
+	await browser.wait(`document.querySelector("[data-workbench-load]")`);
+	const label = await browser.evaluate<string>(`document.querySelector("[data-workbench-load]").innerText`);
+	assert.deepEqual(label.split("\n"), ["Hailo-10H", "4.7 of 7.6 GB"]);
+});
+
+it("fits a phone: everything in sight, and a turn opens no drawer", { skip: BROWSER_SKIP }, async () => {
+	const { browser } = await withCamera(CHIP);
+	// What a browser's own bars leave of an iPhone's screen.
+	await browser.size({ ...PHONE, height: 664 });
+	await browser.reload();
+	await browser.wait(`document.querySelector("[data-compact] [data-workbench-load]")`);
+	await browser.wait(`!document.getAnimations().some(({ playState }) => playState === "running")`);
+	const box = (of: string) => browser.box(of);
+	const [scene, field] = [await box("[data-workbench] [data-piece]"), await box("[data-composer-field]")];
+	assert.ok(scene.y >= 0 && field.y + field.height <= 664, "the message field is in sight");
+	const tops = `new Set([...document.querySelectorAll("[data-workbench-part]")].map((each) => each.getBoundingClientRect().top)).size`;
+	assert.equal(await browser.evaluate(tops), 1, "the labels stand in one row");
+	assert.equal(await browser.evaluate(`document.documentElement.scrollWidth <= innerWidth`), true);
+	const words = `document.querySelector("[data-workbench] svg text").getAttribute("transform")`;
+	const before = await browser.evaluate(words);
+	// Closed, it stays in the page, hidden.
+	const drawer = `[...document.querySelectorAll("[role=dialog]")].every((each) => !each.checkVisibility())`;
+	await browser.swipe(120, 200, 320, 204);
+	assert.notEqual(await browser.evaluate(words), before);
+	assert.equal(await browser.evaluate(drawer), true, "no drawer");
 });

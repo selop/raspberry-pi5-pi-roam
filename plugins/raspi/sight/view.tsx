@@ -98,7 +98,8 @@ const FAULTS = {
 const FACTS = ["hat", "link", "driver", "architecture", "firmware", "runtime"] as const;
 
 function HailoChip({ held, loaded }: { readonly held: Props["held"]; readonly loaded: Sight["loaded"] }) {
-	const { t } = useTexts();
+	const { t, locale } = useTexts();
+	const gigabytes = (bytes: number): string => (bytes / 1e9).toLocaleString(locale, { maximumFractionDigits: 1 });
 	const read = held.can.read;
 	const { online } = held.data.sight;
 	const action = useAction(held);
@@ -143,6 +144,12 @@ function HailoChip({ held, loaded }: { readonly held: Props["held"]; readonly lo
 								<dd>{chip[fact] ?? t("missing")}</dd>
 							</div>
 						))}
+						{chip.memory === null ? null : (
+							<div>
+								<dt className={styles.quiet}>{t("memory")}</dt>
+								<dd>{t("memoryUsed", gigabytes(chip.memory.used), gigabytes(chip.memory.total))}</dd>
+							</div>
+						)}
 					</dl>
 					{chip.device === null ? null : <p>{users === "" ? t("idle") : t("usedBy", users)}</p>}
 					{/* A program that was killed never says it unloaded: loaded counts while someone holds the chip. */}

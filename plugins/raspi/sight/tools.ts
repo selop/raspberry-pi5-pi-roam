@@ -82,7 +82,7 @@ function read(Kind: Kind) {
 function chip(Kind: Kind) {
 	return defineTool({
 		name: "chip",
-		description: `Asks a camera's Raspberry Pi for its Hailo chip (${CAMERA_FROM}): its device, firmware and users.`,
+		description: `Asks a camera's Raspberry Pi for its Hailo chip (${CAMERA_FROM}): its device, firmware, users and memory.`,
 		parameters: obj({ camera: CameraId }),
 		structuredOutputSchema: Chip,
 		execute: async ({ camera }, _api, context) =>

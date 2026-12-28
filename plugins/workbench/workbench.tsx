@@ -2,11 +2,13 @@
 // scene is drawn at the top of the start block, in place of Pi's mark, or under the composer should that block be gone.
 // The picture is for the eye and the mouse: what one can do is in the labels, which are links and buttons.
 
-import { Button, Menu } from "@earendil-works/elanor-react";
+import { Button, IconButton, Menu } from "@earendil-works/elanor-react";
 import { type AnyKind, bool, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import {
 	AddThing,
+	CompressIcon,
 	createPortal,
+	OpenInFullIcon,
 	plugin,
 	useLinks,
 	useMessages,
@@ -14,9 +16,21 @@ import {
 	useThing,
 } from "@earendil-works/pi-roam/v1/web";
 import type { ComposerButtonProps } from "@earendil-works/pi-roam/v1/web/transcript";
-import { memo, type PointerEvent, type ReactNode, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+	memo,
+	type PointerEvent,
+	type ReactNode,
+	type RefObject,
+	useId,
+	useLayoutEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import { type PiId, PiKind } from "../raspi/contract.ts";
-import { anchors, type Part, scene } from "./hardware.ts";
+import { ChipHold, type ChipNow } from "./chip-hold.tsx";
+import { closeUp, WHOLE } from "./frame.ts";
+import { anchors, type Load, type Part, scene } from "./hardware.ts";
 import { messages } from "./messages.ts";
 import { useGlide } from "./motion.ts";
 import { type Flat, type Painted, paint, type Vec, view } from "./solids.ts";
@@ -29,7 +43,8 @@ const Apart = web.pageSlot("apart", { initial: true, stored: { version: 1, schem
 /** Whether it came apart before their eyes since the page loaded. */
 const Played = web.pageSlot<boolean>("played", { initial: false });
 
-const [WIDTH, HEIGHT] = [760, 400] as const;
+/** Narrower than this (in rem), the labels stand under the picture and the picture is cut close to the hardware. */
+const COMPACT_REM = 38;
 const CENTER: Vec = [28, 28, 26];
 const MIDDLE: Flat = [345, 205];
 const ZOOM = 3.15;
@@ -79,7 +94,19 @@ function Workbench({ place }: { readonly place: WorkspaceId }) {
 	const [yaw, setYaw] = useState(0);
 	const [over, setOver] = useState<Part>();
 	const [adding, setAdding] = useState<AnyKind>();
+	const [chip, setChip] = useState<ChipNow | null>(null);
+	const rise = useGlide((chip?.models?.length ?? 0) > 0 ? 1 : 0, 0, 700);
+	const load = useMemo<Load>(
+		() => ({
+			full: chip === null || chip.memory === null ? null : chip.memory.used / chip.memory.total,
+			models: chip?.models ?? [],
+			rise,
+		}),
+		[chip, rise],
+	);
 	const labels = useRef<HTMLDivElement>(null);
+	const bench = useRef<HTMLElement>(null);
+	const compact = useCompact(bench);
 	const press = (part: Part) =>
 		labels.current?.querySelector<HTMLElement>(`[data-workbench-part="${part}"] :is(a, button)`)?.click();
 	const label = (part: Part, state: ReactNode): ReactNode => (
@@ -90,25 +117,47 @@ function Workbench({ place }: { readonly place: WorkspaceId }) {
 			onPointerEnter={() => setOver(part)}
 			onPointerLeave={() => setOver(undefined)}
 		>
-			<Way onMake={setAdding} targets={targets?.[part]}>
-				<span className={styles.title}>{t(part)}</span>
+			<Way head={part === "hat" ? <OnChip chip={chip} /> : null} onMake={setAdding} targets={targets?.[part]}>
+				<span className={styles.title}>{t(compact ? SHORT[part] : part)}</span>
 				<span className={styles.state}>{state}</span>
 			</Way>
 		</div>
 	);
 	const camera = targets?.camera[0];
+	// Any use case's camera reads the same chip.
+	const sight = targets?.hat.find((target) => target.kind === "open");
 	return (
-		<section aria-label={t("scene")} className={styles.bench}>
-			<Scene onOver={setOver} onPress={press} onYaw={setYaw} open={open} over={over} yaw={yaw} />
+		<section aria-label={t("scene")} className={styles.bench} data-compact={compact ? "" : undefined} ref={bench}>
+			{sight === undefined ? null : <ChipHold key={sight.found.thing} onChip={setChip} target={sight} />}
+			<Scene
+				compact={compact}
+				load={load}
+				onOver={setOver}
+				onPress={press}
+				onYaw={setYaw}
+				open={open}
+				over={over}
+				yaw={yaw}
+			/>
 			<div className={styles.labels} ref={labels}>
-				{label("camera", camera?.kind === "make" ? t("setUp", t("detection")) : t("detection"))}
-				{label("hat", t("useCases"))}
+				{label("camera", camera?.kind === "make" && !compact ? t("setUp", t("detection")) : t("detection"))}
+				{label("hat", chip === null ? t("useCases") : <HatState chip={chip} compact={compact} />)}
 				{label("pi", <PiState target={targets?.pi[0]} />)}
 			</div>
 			<div className={styles.toggle}>
-				<Button density="compact" hierarchy="tertiary" onClick={() => setApart(!apart)}>
-					{t(apart ? "together" : "apart")}
-				</Button>
+				{compact ? (
+					<IconButton
+						aria-label={t(apart ? "together" : "apart")}
+						hierarchy="secondary"
+						onClick={() => setApart(!apart)}
+					>
+						{apart ? <CompressIcon /> : <OpenInFullIcon />}
+					</IconButton>
+				) : (
+					<Button density="compact" hierarchy="tertiary" onClick={() => setApart(!apart)}>
+						{t(apart ? "together" : "apart")}
+					</Button>
+				)}
 			</div>
 			{adding === undefined ? null : (
 				<AddThing
@@ -123,12 +172,36 @@ function Workbench({ place }: { readonly place: WorkspaceId }) {
 	);
 }
 
+/** The parts' names where there is little room. */
+const SHORT = { camera: "cameraShort", hat: "hat", pi: "piShort" } as const;
+
+/** Whether `element` is too narrow for labels beside the picture; known before the first paint. */
+function useCompact(element: RefObject<HTMLElement | null>): boolean {
+	const [compact, setCompact] = useState(false);
+	useLayoutEffect(() => {
+		const box = element.current;
+		if (box === null) return;
+		const measure = () => {
+			const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+			setCompact(box.clientWidth < COMPACT_REM * rem);
+		};
+		measure();
+		const watch = new ResizeObserver(measure);
+		watch.observe(box);
+		return () => watch.disconnect();
+	}, [element]);
+	return compact;
+}
+
 /** A part's label as the way to its plugin: a link to the one there is, the make of a missing one, a menu of several. */
 function Way({
+	head,
 	targets,
 	onMake,
 	children,
 }: {
+	/** What stands over the choices of a menu. */
+	readonly head: ReactNode;
 	readonly targets: readonly Target[] | undefined;
 	readonly onMake: (kind: AnyKind) => void;
 	readonly children: ReactNode;
@@ -163,6 +236,7 @@ function Way({
 			<Menu.Portal>
 				<Menu.Positioner align="start">
 					<Menu.Popup>
+						{head}
 						{[first, ...more].map((target) => {
 							if (target.kind === "open") {
 								const several = [first, ...more].filter((each) => each.of === target.of).length > 1;
@@ -186,6 +260,62 @@ function Way({
 				</Menu.Positioner>
 			</Menu.Portal>
 		</Menu.Root>
+	);
+}
+
+const gigabytes = (bytes: number, locale: string | undefined): string =>
+	(bytes / 1e9).toLocaleString(locale, { maximumFractionDigits: 1 });
+
+/** What is on the chip: its language models by name (any model, without one), how many more, and how full its memory is. */
+function HatState({ chip: { models, memory }, compact }: { readonly chip: ChipNow; readonly compact: boolean }) {
+	const { t, locale } = useMessages(messages);
+	const known = models ?? [];
+	const languages = known.filter(({ language }) => language);
+	const named = languages.length > 0 ? languages : known.slice(0, 1);
+	const more = known.length - named.length;
+	const facts = [
+		// Its menu lists them, where there is no room for their number.
+		...(more > 0 && !compact ? [t("more", more)] : []),
+		...(memory === null ? [] : [t("memory", gigabytes(memory.used, locale), gigabytes(memory.total, locale))]),
+	];
+	return (
+		<span className={styles.load} data-workbench-load="">
+			<span className={styles.model} data-language={languages.length > 0 ? "" : undefined}>
+				{models === null
+					? "Hailo-10H"
+					: named.length === 0
+						? t("noModel")
+						: named.map(({ name }) => name).join(", ")}
+			</span>
+			{facts.length === 0 ? null : <span>{facts.join(" · ")}</span>}
+			{memory === null ? null : (
+				<span aria-hidden="true" className={styles.meter}>
+					<span style={{ inlineSize: `${(memory.used / memory.total) * 100}%` }} />
+				</span>
+			)}
+		</span>
+	);
+}
+
+/** Every model on the chip, over the menu's choices. */
+function OnChip({ chip }: { readonly chip: ChipNow | null }) {
+	const { t } = useMessages(messages);
+	const models = chip?.models ?? [];
+	if (models.length === 0) return null;
+	return (
+		<>
+			<Menu.Group>
+				<Menu.GroupLabel>{t("onChip")}</Menu.GroupLabel>
+				<ul className={styles.models} data-workbench-models="">
+					{models.map(({ name, language }) => (
+						<li data-language={language ? "" : undefined} key={name}>
+							{name}
+						</li>
+					))}
+				</ul>
+			</Menu.Group>
+			<Menu.Separator />
+		</>
 	);
 }
 
@@ -214,12 +344,22 @@ function PiNow({ found }: { readonly found: Found }) {
 	return (
 		<>
 			<span aria-hidden="true" className={styles.led} data-status={status} />
-			{facts.length > 0 ? facts.join(" · ") : t(status)}
+			{facts.length > 0 ? (
+				<span className={styles.facts}>
+					{facts.map((fact) => (
+						<span key={fact}>{fact}</span>
+					))}
+				</span>
+			) : (
+				t(status)
+			)}
 		</>
 	);
 }
 
 type SceneProps = {
+	readonly compact: boolean;
+	readonly load: Load;
 	readonly open: number;
 	readonly yaw: number;
 	readonly over: Part | undefined;
@@ -228,12 +368,33 @@ type SceneProps = {
 	readonly onPress: (part: Part) => void;
 };
 
+/**
+ * A press on the picture: where it began, and what it turned into. The picture takes a finger's every move
+ * (`touch-action: none`: else a phone's drawer opens under a turn to the right), so it also scrolls the page for it.
+ */
+type Drag = {
+	readonly x: number;
+	readonly y: number;
+	readonly yaw: number;
+	readonly scroller: Element | undefined;
+	readonly top: number;
+	does: "nothing" | "turn" | "scroll";
+};
+
+/** What scrolls up and down around `element`. */
+function scrollerOf(element: Element): Element | undefined {
+	for (let at = element.parentElement; at !== null; at = at.parentElement)
+		if (at.scrollHeight > at.clientHeight && /auto|scroll/.test(getComputedStyle(at).overflowY)) return at;
+	return undefined;
+}
+
 /** The picture: drag it sideways to turn it, press a part to go where its label goes. */
-function Scene({ open, yaw, over, onYaw, onOver, onPress }: SceneProps) {
+function Scene({ compact, load, open, yaw, over, onYaw, onOver, onPress }: SceneProps) {
 	const seen = useMemo(() => view(yaw, CENTER, ZOOM, MIDDLE), [yaw]);
-	const solids = useMemo(() => scene(open), [open]);
+	const solids = useMemo(() => scene(open, load), [open, load]);
 	const painted = useMemo(() => paint(solids, seen), [solids, seen]);
-	const drag = useRef<{ readonly x: number; readonly yaw: number; moved: boolean }>(undefined);
+	const { x, y, width, height } = useMemo(() => (compact ? closeUp(open, seen) : WHOLE), [compact, open, seen]);
+	const drag = useRef<Drag>(undefined);
 	const partAt = (target: EventTarget): Part | undefined => {
 		const piece = target instanceof Element ? target.closest("[data-piece]")?.getAttribute("data-piece") : undefined;
 		return piece === "pi" || piece === "hat" || piece === "camera" ? piece : undefined;
@@ -244,11 +405,14 @@ function Scene({ open, yaw, over, onYaw, onOver, onPress }: SceneProps) {
 			if (event.pointerType === "mouse") onOver(partAt(event.target));
 			return;
 		}
-		const by = event.clientX - from.x;
-		if (!from.moved && Math.abs(by) < 5) return;
-		if (!from.moved) event.currentTarget.setPointerCapture(event.pointerId);
-		from.moved = true;
-		onYaw(Math.min(TURN[1], Math.max(TURN[0], from.yaw + by / 260)));
+		const [across, down] = [event.clientX - from.x, event.clientY - from.y];
+		if (from.does === "nothing") {
+			if (Math.hypot(across, down) < 5) return;
+			event.currentTarget.setPointerCapture(event.pointerId);
+			from.does = event.pointerType === "touch" && Math.abs(down) > Math.abs(across) ? "scroll" : "turn";
+		}
+		if (from.does === "scroll") from.scroller?.scrollTo({ top: from.top - down });
+		else onYaw(Math.min(TURN[1], Math.max(TURN[0], from.yaw + across / 260)));
 	};
 	const points = anchors(open);
 	return (
@@ -260,7 +424,10 @@ function Scene({ open, yaw, over, onYaw, onOver, onPress }: SceneProps) {
 				drag.current = undefined;
 			}}
 			onPointerDown={(event) => {
-				if (event.button === 0) drag.current = { x: event.clientX, yaw, moved: false };
+				if (event.button !== 0) return;
+				const scroller = scrollerOf(event.currentTarget);
+				const { clientX, clientY } = event;
+				drag.current = { x: clientX, y: clientY, yaw, scroller, top: scroller?.scrollTop ?? 0, does: "nothing" };
 			}}
 			onPointerLeave={() => onOver(undefined)}
 			onPointerMove={move}
@@ -268,11 +435,11 @@ function Scene({ open, yaw, over, onYaw, onOver, onPress }: SceneProps) {
 				const from = drag.current;
 				drag.current = undefined;
 				const part = partAt(event.target);
-				if (from !== undefined && !from.moved && part !== undefined) onPress(part);
+				if (from?.does === "nothing" && part !== undefined) onPress(part);
 			}}
-			viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+			viewBox={[x, y, width, height].map((each) => each.toFixed(1)).join(" ")}
 		>
-			<Floor project={seen.project} />
+			<Floor compact={compact} project={seen.project} />
 			{painted.map((piece) => (
 				<Piece key={piece.id} painted={piece} />
 			))}
@@ -323,21 +490,34 @@ function lead([x, y]: Flat, { to, bend }: { readonly to: Flat; readonly bend: nu
 	return `${via}M${x + 3} ${y}H${to[0] + bend - 10}Q${to[0] + bend} ${y} ${to[0] + bend + 6} ${y + (to[1] - y) * 0.25}L${to[0] - 8} ${to[1] - (to[1] - y) * 0.15}Q${to[0] - 4} ${to[1]} ${to[0]} ${to[1]}`;
 }
 
-/** The floor it stands over: a grid every 20 mm, two lines of it the axes. */
-function Floor({ project }: { readonly project: (point: Vec) => Flat }) {
+/** The floor it stands over, fading out: a grid every 20 mm, two lines of it the axes. */
+function Floor({ compact, project }: { readonly compact: boolean; readonly project: (point: Vec) => Flat }) {
+	const id = useId();
 	const line = (from: Vec, to: Vec): string => `M${project(from).join(" ")}L${project(to).join(" ")}`;
 	const steps = Array.from({ length: 19 }, (_, at) => -152 + at * 20);
+	const [cx, cy] = project([28, 28, -14]);
+	// An SVG mask: Safari knows no CSS one on a part of a picture.
+	const [rx, ry] = compact ? [250, 165] : [300, 175];
 	return (
 		<g className={styles.floor}>
-			<path
-				d={steps
-					.map((at) => line([at, -152, -14], [at, 208, -14]) + line([-152, at, -14], [208, at, -14]))
-					.join("")}
-			/>
-			<path
-				className={styles.axis}
-				d={line([28, -152, -14], [28, 208, -14]) + line([-152, 28, -14], [208, 28, -14])}
-			/>
+			<radialGradient id={`${id}fade`}>
+				<stop offset="0.5" stopColor="#fff" />
+				<stop offset="1" stopColor="#fff" stopOpacity="0" />
+			</radialGradient>
+			<mask height="1200" id={`${id}mask`} maskUnits="userSpaceOnUse" width="1600" x="-400" y="-400">
+				<ellipse cx={cx} cy={compact ? cy - 50 : cy - 20} fill={`url(#${id}fade)`} rx={rx} ry={ry} />
+			</mask>
+			<g mask={`url(#${id}mask)`}>
+				<path
+					d={steps
+						.map((at) => line([at, -152, -14], [at, 208, -14]) + line([-152, at, -14], [208, at, -14]))
+						.join("")}
+				/>
+				<path
+					className={styles.axis}
+					d={line([28, -152, -14], [28, 208, -14]) + line([-152, 28, -14], [208, 28, -14])}
+				/>
+			</g>
 		</g>
 	);
 }

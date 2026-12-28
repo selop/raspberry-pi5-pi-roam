@@ -1,6 +1,7 @@
 // The parts, in millimetres after Raspberry Pi's mechanical drawings, simplified to what one recognises: the Raspberry
 // Pi 5 (its lower left corner at 0, 0, its ports at the front and the right), an AI HAT+ 2 over it, a Camera Module 3
 // beside them, and the ribbon cables between. `scene(open)` puts them together (0) or takes them apart (1).
+import type { Model } from "./chip.ts";
 import {
 	type Color,
 	type Flat,
@@ -31,6 +32,7 @@ const SILK: Color = [0.95, 0.01, 120];
 const DARK: Color = [0.2, 0.01, 250];
 const WHITE: Color = [0.93, 0.006, 90];
 const AMBER: Color = [0.72, 0.13, 62];
+const BERRY: Color = [0.55, 0.2, 8];
 const BLUE: Color = [0.55, 0.13, 250];
 
 const TOP: Vec = [0, 0, 1];
@@ -272,8 +274,6 @@ function hat(): Solid<Part>[] {
 			[words([25.3, 28, z + 2.3], "HAILO", 4.5, WHITE), words([27.3, 23.4, z + 2.3], "10H", 3.6, GOLD)],
 			1.4,
 		),
-		chip("hat", BLACK, [47, 17.6, z], [9, 9.6, 1.1]),
-		chip("hat", BLACK, [47, 29.4, z], [9, 9.6, 1.1]),
 		chip("hat", BLACK, [1.2, 21.5, z], [3.4, 13, 2.2]),
 		chip("hat", STEEL, [45, 6, z], [4.4, 4.4, 2.2]),
 		chip("hat", STEEL, [51.4, 6, z], [4.4, 4.4, 2.2]),
@@ -314,6 +314,75 @@ function camera(): Solid<Part>[] {
 				color: WHITE,
 			},
 		]),
+	];
+}
+
+/** The two memory chips where they are on the HAT, each with its cells. */
+const MEMORY: readonly Flat[] = [
+	[47, 17.6],
+	[47, 29.4],
+];
+const [ROWS, COLUMNS] = [4, 3] as const;
+/** How many cells light up in all, for a memory `full` from 0 to 1: at least one as soon as anything is in it. */
+export const lit = (full: number): number => Math.min(CELLS, Math.ceil(full * CELLS));
+const CELLS = MEMORY.length * ROWS * COLUMNS;
+
+/** The HAT's memory: as many of its cells gold as it is `full` (0 to 1); none drawn while that isn't known. */
+function memory(full: number | null): Solid<Part>[] {
+	const top = THICK + 1.1;
+	return MEMORY.map(([x, y], at) =>
+		chip(
+			"hat",
+			BLACK,
+			[x, y, THICK],
+			[9, 9.6, 1.1],
+			full === null
+				? []
+				: Array.from({ length: ROWS * COLUMNS }, (_, cell): Mark => {
+						const [column, row] = [cell % COLUMNS, Math.floor(cell / COLUMNS)];
+						const on = at * ROWS * COLUMNS + cell < lit(full);
+						return {
+							kind: "area",
+							side: TOP,
+							points: rect(x + 0.9 + column * 2.5, y + 0.8 + row * 2.1, 2, 1.6).map(
+								([a, b]): Vec => [a, b, top],
+							),
+							color: on ? [0.84, 0.15, 88] : [0.36, 0.012, 250],
+						};
+					}),
+		),
+	);
+}
+
+/** The most small plates drawn, however many models there are. */
+const PLATES = 6;
+
+/** The models on the chip as plates over it, `rise` (0 to 1) up: the small ones, then each language model with its name. */
+function plates(models: readonly Model[], rise: number): Solid<Part>[] {
+	if (rise < 0.05) return [];
+	const others = models.filter(({ language }) => !language).slice(0, PLATES);
+	const languages = models.filter(({ language }) => language);
+	let z = THICK + 2.3 + 5 * rise;
+	return [
+		...others.map(() => {
+			const plate = chip("hat", GOLD, [24.4, 20.4, z], [15.2, 15.2, 0.9], [], 2);
+			z += 0.9 + 1.7 * rise;
+			return plate;
+		}),
+		...languages.map(({ name }) => {
+			const height = 2.8;
+			const size = Math.min(4, 19 / (name.length * 0.56));
+			const plate = chip(
+				"hat",
+				BERRY,
+				[21, 17, z],
+				[22, 22, height],
+				[words([32 - (name.length * size * 0.56) / 2, 27, z + height], name, size, WHITE)],
+				3,
+			);
+			z += height + 2 * rise;
+			return plate;
+		}),
 	];
 }
 
@@ -362,8 +431,12 @@ function ribbon(
 	});
 }
 
+/** What the chip holds: how full its memory is (0 to 1, `null` unknown), its models, and how far their plates are up. */
+export type Load = { readonly full: number | null; readonly models: readonly Model[]; readonly rise: number };
+const UNKNOWN: Load = { full: null, models: [], rise: 0 };
+
 /** Everything, together at 0 and apart at 1. */
-export function scene(open: number): Solid<Piece>[] {
+export function scene(open: number, { full, models, rise }: Load = UNKNOWN): Solid<Piece>[] {
 	const at = offsets(open);
 	const up = at.hat[2];
 	const posts = HOLES.flatMap(([x, y]) => {
@@ -393,8 +466,9 @@ export function scene(open: number): Solid<Piece>[] {
 			[between(30, 40, open), between(9, 27, open)],
 			[47.3, 4.4],
 		]),
-		...HAT.map((solid) => moved(solid, at.hat)),
+		...[...HAT, ...memory(full)].map((solid) => moved(solid, at.hat)),
 		...CAMERA.map((solid) => moved(solid, at.camera)),
+		...plates(models, open * rise).map((solid) => moved(solid, at.hat)),
 	];
 }
 

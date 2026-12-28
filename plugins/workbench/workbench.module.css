@@ -2,6 +2,7 @@
  * (`--board-…`), Pi's own where it is off. */
 
 .bench {
+	--model: oklch(58% 0.2 8);
 	--accent: var(--board-gold, var(--semantic-color-border-information));
 
 	container-type: inline-size;
@@ -19,7 +20,8 @@
 	block-size: auto;
 	overflow: visible;
 	cursor: grab;
-	touch-action: pan-y;
+	/* Every move is the picture's (`Drag`, workbench.tsx). */
+	touch-action: none;
 	user-select: none;
 	-webkit-user-select: none;
 }
@@ -60,7 +62,6 @@
 }
 
 .floor {
-	mask-image: radial-gradient(ellipse 36% 34% at 50% 47%, #000 25%, transparent 100%);
 	pointer-events: none;
 }
 
@@ -159,6 +160,62 @@
 	font-variant-numeric: tabular-nums;
 }
 
+/* What is on the chip, in the HAT's label and over its menu's choices: language models in the scene's raspberry. */
+.load {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-xx-small);
+	min-inline-size: 0;
+}
+
+.model {
+	overflow: hidden;
+	color: var(--semantic-color-text-primary);
+	text-overflow: ellipsis;
+}
+
+:is(.model, .models li)[data-language]::before {
+	content: "";
+	display: inline-block;
+	inline-size: 0.5rem;
+	block-size: 0.5rem;
+	margin-inline-end: var(--semantic-dimension-space-control-gap-medium);
+	border-radius: 0.125rem;
+	background: var(--model);
+}
+
+.meter {
+	overflow: hidden;
+	block-size: 0.25rem;
+	margin-block: var(--semantic-dimension-space-padding-xx-small);
+	border-radius: var(--semantic-dimension-radius-full);
+	background: var(--semantic-color-background-fill-secondary-active);
+}
+
+.meter > span {
+	display: block;
+	block-size: 100%;
+	border-radius: inherit;
+	background: var(--accent);
+	transition: inline-size var(--semantic-transition-movement-disclosure);
+}
+
+.models {
+	--model: oklch(58% 0.2 8);
+
+	margin: 0;
+	padding: var(--semantic-dimension-space-padding-x-small)
+		var(--semantic-dimension-space-control-padding-inline-medium);
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-secondary);
+	list-style: none;
+}
+
+.models li:not([data-language]) {
+	color: var(--semantic-color-text-secondary);
+}
+
 .led {
 	flex: none;
 	inline-size: 0.5rem;
@@ -181,35 +238,90 @@
 	left: 0;
 }
 
-/* Narrow, the labels stand under the picture and their lines go. */
-@container (width < 38rem) {
-	.lead {
+.facts > :not(:first-child)::before {
+	content: " · ";
+}
+
+/* Narrow (`data-compact`): the hardware fills the width, or what height the rest leaves: the three labels in one row, the
+ * question, where it works (two lines) and the message field stay in sight under it. */
+.bench[data-compact] {
+	max-inline-size: none;
+	margin-block-end: 0;
+}
+
+.bench[data-compact] .scene {
+	block-size: clamp(10rem, 100cqb - 20.75rem, 26rem);
+	overflow: hidden;
+}
+
+.bench[data-compact] .lead {
+	display: none;
+}
+
+.bench[data-compact] .labels {
+	position: static;
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: var(--semantic-dimension-space-gap-small);
+}
+
+.bench[data-compact] .label {
+	position: static;
+	display: grid;
+	translate: none;
+}
+
+.bench[data-compact] .way {
+	inline-size: 100%;
+	max-inline-size: none;
+	min-inline-size: 0;
+	padding: var(--semantic-dimension-space-padding-small) var(--semantic-dimension-space-padding-medium);
+	overflow: hidden;
+}
+
+.bench[data-compact] .state {
+	inline-size: 100%;
+	white-space: normal;
+}
+
+.bench[data-compact] .model {
+	white-space: nowrap;
+}
+
+.bench[data-compact] .facts {
+	display: flex;
+	flex-direction: column;
+}
+
+.bench[data-compact] .facts > ::before {
+	content: none;
+}
+
+.bench[data-compact] .led {
+	align-self: flex-start;
+	margin-block-start: 0.25rem;
+}
+
+.bench[data-compact] .toggle {
+	inset-block: 0 auto;
+	left: auto;
+	right: 0;
+}
+
+/* A phone on its side: the labels alone, or the message field would be out of sight. */
+@container (height < 25rem) {
+	.bench[data-compact] :is(.scene, .toggle) {
 		display: none;
-	}
-
-	.labels {
-		position: static;
-		display: flex;
-		flex-wrap: wrap;
-		justify-content: center;
-		gap: var(--semantic-dimension-space-gap-small);
-	}
-
-	.labels .label {
-		position: static;
-		translate: none;
-	}
-
-	.toggle {
-		inset-block: 0 auto;
-		left: auto;
-		right: 0;
 	}
 }
 
 /* The start block with the scene in it: it starts at the top, and the scene stands where Pi's mark did. */
 :is([data-coding-start], [data-coding-project]) > :has([data-workbench]) {
 	padding-block-start: var(--semantic-dimension-space-padding-large);
+}
+
+:is([data-coding-start], [data-coding-project]) > :has([data-workbench] > [data-compact]) {
+	padding-block-start: 0;
 }
 
 [data-coding-start-composer]:has(> [data-workbench]) > div:has(> [data-coding-start-places]) > :first-child {

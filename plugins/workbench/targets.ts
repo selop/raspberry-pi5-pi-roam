@@ -12,7 +12,7 @@ import type { Part } from "./hardware.ts";
 
 type Case = "monitor" | "detection" | "pose" | "segmentation" | "depth";
 
-const KINDS = {
+export const KINDS = {
 	monitor: PiKind,
 	detection: detection.Kind,
 	pose: pose.Kind,

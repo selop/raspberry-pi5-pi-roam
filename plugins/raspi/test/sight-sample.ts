@@ -38,4 +38,5 @@ identify Executing on device: 0001:01:00.0
 identify Identifying board
 identify Firmware Version: 5.5.0 (release,app)
 identify Device Architecture: HAILO10H
+memory 4588960 7395212
 `;
