@@ -68,10 +68,10 @@ In scripts (`codemode`), with `api("pi__control__plugins")` for the exact calls:
 2. `pi__control__plugins__switch({ plugins, on: true })` with the plugins of the plan, in one call.
 3. The plugins' tools come with your next step. Unless there is one for this host already
    (`pi__things__workspace__things`), make the monitor with `selop__raspi__pi__make({ name, host, services })`, in this project
-   if you may, else in this session. `services` are `{ name, user }`, `user: true` for a `user_service`.
+   if you may, else in this session. Name it after the board (`Raspberry Pi 5`), adding the host only if I have several. `services` are `{ name, user }`, `user: true` for a `user_service`.
 4. If the plan has it, run `starter/install.sh` and add `{ name: "pi5-camera", user: true }` to the services
    (`selop__raspi__pi__configure` takes the whole list).
-5. If the plan has Hailo vision, `selop__hailo_vision__camera__make({ name, pi })`.
+5. If the plan has Hailo vision, `selop__hailo_vision__camera__make({ name: "Hailo vision", pi })`.
 
 If you may not use the plugin tools, tell me to do 1 and 2 on the Plugins page, and go on once I have.
 
