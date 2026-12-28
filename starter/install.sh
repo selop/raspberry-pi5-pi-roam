@@ -26,4 +26,4 @@ echo "CAMERA_OPTIONS=$*" | ssh -- "$host" 'cat > ~/pi5-camera/camera.env
   systemctl --user daemon-reload && systemctl --user enable pi5-camera && systemctl --user restart pi5-camera'
 sleep 3
 ssh -- "$host" 'systemctl --user is-active pi5-camera; journalctl --user-unit pi5-camera -n 3 -o cat -q --no-pager | cut -c1-160'
-echo "It stops when you log out unless you allow it to stay: ssh $host sudo loginctl enable-linger \$USER"
+echo "It stops when nobody is logged in there, unless you let it stay: ssh $host 'sudo loginctl enable-linger \$USER'"
