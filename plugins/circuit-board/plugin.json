@@ -1,0 +1,9 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "selop.circuit-board",
+	"version": "0.1.0",
+	"title": "Circuit board look",
+	"description": "Gives Pi's pages the look of a Raspberry Pi 5: round corners, capsule buttons, solder mask green, gold pads and traces along the sidebar, a raspberry Send. Light and dark. Turn it off and everything is as before.",
+	"icon": "shapes",
+	"default": "off"
+}

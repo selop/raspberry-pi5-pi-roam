@@ -1,0 +1,208 @@
+/* The page as a Raspberry Pi 5: Elanor's tokens given other values, and the few shapes that are no token. Selectors go by
+ * `data-` attributes and roles, never Elanor's or a plugin's class names, which are hashed and change. A rule that no
+ * longer finds its part leaves that part as Pi Roam draws it.
+ *
+ * `:root` three times: the tokens' own dark values are set on `:root` with an attribute, which a single one loses to. */
+
+:root:root:root {
+	/* The board's own colours: solder mask, the gold of its pads, the raspberry on it. */
+	--board-mask: oklch(48.15% 0.105 155);
+	--board-mask-hover: light-dark(oklch(44.62% 0.1 155), oklch(51.65% 0.11 155));
+	--board-mask-active: light-dark(oklch(41.07% 0.09 155), oklch(53.2% 0.112 155));
+	--board-text: light-dark(oklch(45% 0.105 155), oklch(80% 0.13 155));
+	--board-gold: light-dark(oklch(61% 0.115 82), oklch(76% 0.12 85));
+	--board-trace: light-dark(oklch(80% 0.07 85), oklch(45% 0.06 85));
+	--board-berry: oklch(53% 0.205 8);
+	--board-berry-hover: light-dark(oklch(47% 0.19 8), oklch(58% 0.21 8));
+
+	/* Corners. A capsule is `radius-full`. */
+	--semantic-dimension-radius-small: 0.625rem;
+	--semantic-dimension-radius-medium: 0.875rem;
+	--semantic-dimension-radius-large: 1.375rem;
+	/* What stays small enough for a corner to be a circle: a checkbox must not look like a radio button. */
+	--board-radius-tiny: 0.3125rem;
+
+	/* The greys, a breath of solder mask in each, every one as light as Elanor's: contrast stays what it was. */
+	--primitive-color-graphite-10: oklch(99.14% 0.003 160);
+	--primitive-color-graphite-20: oklch(98.28% 0.003 160);
+	--primitive-color-graphite-25: oklch(97.85% 0.003 160);
+	--primitive-color-graphite-60: oklch(94.85% 0.008 160);
+	--primitive-color-graphite-80: oklch(93.13% 0.008 160);
+	--primitive-color-graphite-100: oklch(91.41% 0.008 160);
+	--primitive-color-graphite-140: oklch(87.97% 0.008 160);
+	--primitive-color-graphite-180: oklch(84.53% 0.008 160);
+	--primitive-color-graphite-200: oklch(82.81% 0.008 160);
+	--primitive-color-graphite-300: oklch(74.2% 0.012 160);
+	--primitive-color-graphite-400: oklch(65.56% 0.012 160);
+	--primitive-color-graphite-420: oklch(63.83% 0.012 160);
+	--primitive-color-graphite-460: oklch(60.36% 0.012 160);
+	--primitive-color-graphite-500: oklch(56.88% 0.012 160);
+	--primitive-color-graphite-520: oklch(55.14% 0.012 160);
+	--primitive-color-graphite-540: oklch(53.4% 0.012 160);
+	--primitive-color-graphite-560: oklch(51.65% 0.012 160);
+	--primitive-color-graphite-580: oklch(49.9% 0.012 160);
+	--primitive-color-graphite-600: oklch(48.15% 0.012 160);
+	--primitive-color-graphite-640: oklch(44.62% 0.022 160);
+	--primitive-color-graphite-680: oklch(41.07% 0.022 160);
+	--primitive-color-graphite-700: oklch(39.29% 0.022 160);
+	--primitive-color-graphite-740: oklch(35.68% 0.022 160);
+	--primitive-color-graphite-770: oklch(32.94% 0.022 160);
+	--primitive-color-graphite-800: oklch(30.15% 0.022 160);
+	--primitive-color-graphite-820: oklch(28.26% 0.026 160);
+	--primitive-color-graphite-860: oklch(24.34% 0.026 160);
+	--primitive-color-graphite-880: oklch(22.27% 0.026 160);
+	--primitive-color-graphite-900: oklch(20.1% 0.026 160);
+
+	/* What acts and what is chosen: the mask. Elanor's blue stays what informs. */
+	--semantic-color-background-fill-primary: var(--board-mask);
+	--semantic-color-background-fill-primary-hover: var(--board-mask-hover);
+	--semantic-color-background-fill-primary-active: var(--board-mask-active);
+	--semantic-color-background-fill-selected: light-dark(oklch(54% 0.115 155), oklch(66% 0.13 155));
+	--semantic-color-background-fill-selected-hover: light-dark(oklch(50% 0.11 155), oklch(70% 0.13 155));
+	--semantic-color-background-fill-selected-active: light-dark(oklch(46% 0.1 155), oklch(74% 0.13 155));
+	--semantic-color-background-fill-ghost-hover: light-dark(oklch(48% 0.105 155 / 0.1), oklch(72% 0.13 155 / 0.1));
+	--semantic-color-background-fill-ghost-active: light-dark(oklch(48% 0.105 155 / 0.17), oklch(72% 0.13 155 / 0.17));
+	--semantic-color-background-fill-ghost-neutral-hover: light-dark(
+		oklch(35% 0.06 155 / 0.08),
+		oklch(94% 0.05 155 / 0.08)
+	);
+	--semantic-color-background-fill-ghost-neutral-active: light-dark(
+		oklch(35% 0.08 155 / 0.16),
+		oklch(94% 0.07 155 / 0.15)
+	);
+	--semantic-color-text-link: var(--board-text);
+
+	/* Where the keyboard is: a gold ring, as round a pad. */
+	--semantic-color-focus-ring: var(--board-gold);
+	--semantic-color-focus-halo: light-dark(oklch(61% 0.115 82 / 0.5), oklch(76% 0.12 85 / 0.55));
+}
+
+/* Capsules and circles. */
+[data-hierarchy][data-semantic]:is(button, a):not([data-icon-button]),
+[data-icon-button] {
+	border-radius: var(--semantic-dimension-radius-full);
+}
+
+/* A secondary button's edge and words are its own kind's, not information's. */
+[data-hierarchy="secondary"][data-semantic="neutral"]:is(button, a) {
+	--semantic-color-border-information: var(--board-gold);
+	--semantic-color-text-information: var(--board-text);
+}
+
+/* A capsule's ends take room a corner didn't. */
+[data-hierarchy="secondary"][data-density="compact"]:is(button, a):not([data-icon-button]) {
+	padding-inline: var(--semantic-dimension-space-control-padding-inline-small);
+}
+
+[data-hierarchy="tertiary"][data-semantic="neutral"]:is(button, a) {
+	--semantic-color-text-information: var(--board-text);
+}
+
+[role="checkbox"],
+kbd,
+code[data-variant="soft"] {
+	--semantic-dimension-radius-small: var(--board-radius-tiny);
+}
+
+/* What people say, and where they write it. */
+[data-transcript-user] > div:first-child,
+[data-composer] > [data-composer-field] {
+	border-radius: var(--semantic-dimension-radius-large);
+}
+
+[data-composer-field]:focus-within {
+	border-color: var(--board-gold);
+}
+
+[data-message] {
+	caret-color: var(--board-berry);
+}
+
+/* The raspberry on the board: Send, once there is something to send. */
+[data-composer-send][data-disabled] {
+	color: var(--semantic-color-icon-secondary);
+}
+
+[data-composer-send]:not([data-disabled]) {
+	color: oklch(98% 0.005 8);
+}
+
+[data-composer-send]:not([data-disabled])::before {
+	background: var(--board-berry);
+}
+
+@media (hover: hover) {
+	[data-composer-send]:not([data-disabled]):hover::before {
+		background: var(--board-berry-hover);
+	}
+}
+
+/* A band's tabs: pads, not folders. */
+[data-pane-tabs] [data-pane-tab] {
+	block-size: calc(var(--tab-height) - 2 * var(--semantic-dimension-space-padding-x-small));
+	margin: var(--semantic-dimension-space-padding-x-small) 0 var(--semantic-dimension-space-padding-x-small)
+		var(--semantic-dimension-space-padding-x-small);
+	border-radius: var(--semantic-dimension-radius-full);
+}
+
+[data-pane-tabs] [data-pane-tab]::before {
+	border: var(--semantic-dimension-border-width-default) solid transparent;
+	border-radius: inherit;
+}
+
+[data-pane-tabs] [data-pane-tab][data-active]::before {
+	border-color: var(--semantic-color-border-secondary);
+}
+
+[data-pane-tabs][data-focused] [data-pane-tab][data-active]::before {
+	border-color: var(--board-gold);
+}
+
+/* The same on a phone, drawn inside the tab: the whole tab stays what a finger hits. */
+[data-coding-strip] [data-coding-chip][data-active] {
+	background: transparent;
+}
+
+[data-coding-strip] [data-coding-chip]::before {
+	inset: var(--semantic-dimension-space-padding-x-small) var(--semantic-dimension-space-padding-xx-small);
+	border: var(--semantic-dimension-border-width-default) solid transparent;
+	border-radius: var(--semantic-dimension-radius-full);
+}
+
+[data-coding-strip] [data-coding-chip][data-active]::before {
+	border: var(--semantic-dimension-border-width-default) solid var(--board-gold);
+}
+
+[data-coding-strip] [data-coding-chip] > [role="tab"] {
+	padding-inline-start: var(--semantic-dimension-space-padding-x-large);
+}
+
+[data-coding-strip] [data-coding-chip] > [role="tab"]:last-child {
+	padding-inline-end: var(--semantic-dimension-space-padding-x-large);
+}
+
+/* The sidebar is the board's edge: the 40-pin header, a mounting hole, and the traces from it, in the room the list
+ * leaves. They run under the list as under a chip, so a name is never read over them. The picture is web.tsx's: a
+ * plugin's stylesheet may hold no `url()`. */
+[data-coding-sidebar]:not([data-collapsed]) {
+	background-image: var(--board-traces, none);
+	background-repeat: no-repeat;
+	background-position: left bottom 3.75rem;
+}
+
+[data-coding-sidebar] [data-coding-rail] {
+	background: var(--semantic-color-background-canvas);
+	box-shadow: 0 var(--semantic-dimension-space-gap-medium) var(--semantic-dimension-space-gap-medium)
+		var(--semantic-color-background-canvas);
+}
+
+[data-coding-sidebar],
+[data-coding-splitter]:not(:hover, :focus-visible) {
+	--semantic-color-border-secondary: var(--board-trace);
+}
+
+@media (forced-colors: active), (prefers-contrast: more) {
+	[data-coding-sidebar]:not([data-collapsed]) {
+		background-image: none;
+	}
+}

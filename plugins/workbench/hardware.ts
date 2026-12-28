@@ -1,0 +1,409 @@
+// The parts, in millimetres after Raspberry Pi's mechanical drawings, simplified to what one recognises: the Raspberry
+// Pi 5 (its lower left corner at 0, 0, its ports at the front and the right), an AI HAT+ 2 over it, a Camera Module 3
+// beside them, and the ribbon cables between. `scene(open)` puts them together (0) or takes them apart (1).
+import {
+	type Color,
+	type Flat,
+	type Mark,
+	moved,
+	prism,
+	rect,
+	round,
+	rounded,
+	type Solid,
+	sheet,
+	type Vec,
+} from "./solids.ts";
+
+export type Part = "pi" | "hat" | "camera";
+/** The parts one can press, and what only holds them together. */
+export type Piece = Part | "cable" | "screw";
+
+const BOARD: Color = [0.47, 0.1, 156];
+const HAT_BOARD: Color = [0.4, 0.085, 160];
+const GOLD: Color = [0.76, 0.11, 85];
+const TRACE: Color = [0.56, 0.1, 154];
+const BLACK: Color = [0.27, 0.008, 250];
+const CHIP: Color = [0.31, 0.01, 250];
+const METAL: Color = [0.82, 0.006, 250];
+const STEEL: Color = [0.68, 0.008, 250];
+const SILK: Color = [0.95, 0.01, 120];
+const DARK: Color = [0.2, 0.01, 250];
+const WHITE: Color = [0.93, 0.006, 90];
+const AMBER: Color = [0.72, 0.13, 62];
+const BLUE: Color = [0.55, 0.13, 250];
+
+const TOP: Vec = [0, 0, 1];
+const THICK = 1.6;
+
+const words = (at: Vec, text: string, size: number, color: Color = SILK): Mark => ({
+	kind: "text",
+	side: TOP,
+	at,
+	text,
+	size,
+	color,
+});
+const line = (z: number, points: readonly Flat[], color: Color = TRACE, width = 0.9): Mark => ({
+	kind: "line",
+	side: TOP,
+	points: points.map(([x, y]): Vec => [x, y, z]),
+	color,
+	width,
+});
+/** A mounting hole and its gold ring. */
+const hole = (x: number, y: number, z: number): Mark[] => [
+	{ kind: "area", side: TOP, points: round(x, y, 3).map(([a, b]): Vec => [a, b, z]), color: GOLD },
+	{ kind: "area", side: TOP, points: round(x, y, 1.4).map(([a, b]): Vec => [a, b, z]), color: DARK },
+];
+/** A dark opening in a port's face: at the right (`x`) or the front (`y`). */
+const opening = (face: "x" | "y", at: number, outline: readonly Flat[], color: Color = DARK): Mark => ({
+	kind: "area",
+	side: face === "x" ? [1, 0, 0] : [0, -1, 0],
+	points: outline.map(([a, b]): Vec => (face === "x" ? [at, a, b] : [a, at, b])),
+	color,
+});
+
+/** A part on a board: a box from (`x`, `y`) on height `z`. */
+function chip(
+	part: Part,
+	color: Color,
+	[x, y, z]: Vec,
+	[width, depth, height]: Vec,
+	marks: readonly Mark[] = [],
+	radius = 0,
+): Solid<Part> {
+	const outline = radius === 0 ? rect(x, y, width, depth) : rounded(x, y, width, depth, radius);
+	return prism(part, color, "z", outline, z, z + height, marks);
+}
+
+/** The 40 pins, `height` high, two and two in a black strip of a few pieces, so that what stands beside it sorts right. */
+function header(part: Part, z: number, height: number): Solid<Part>[] {
+	return Array.from({ length: 5 }, (_, piece) => {
+		const x = 7.1 + piece * 10.16;
+		const strip = chip(part, BLACK, [x, 49.9, z], [10.16, 5.1, 2.6]);
+		const pins = [54.0, 51.4].flatMap((y) =>
+			[0, 1, 2, 3].map((pin): Mark => {
+				const at = x + 1.27 + pin * 2.54;
+				return {
+					kind: "line",
+					side: TOP,
+					points: [
+						[at, y, z + 2.6],
+						[at, y, z + height],
+					],
+					color: GOLD,
+					width: 1.5,
+				};
+			}),
+		);
+		return { ...strip, high: [strip.high[0], strip.high[1], z + height], marks: pins };
+	});
+}
+
+const HOLES: readonly Flat[] = [
+	[3.5, 3.5],
+	[61.5, 3.5],
+	[3.5, 52.5],
+	[61.5, 52.5],
+];
+
+function raspberryPi(): Solid<Part>[] {
+	const z = THICK;
+	const usb = (y: number, tongue: Color): Solid<Part> =>
+		chip(
+			"pi",
+			METAL,
+			[70.2, y, z],
+			[17.5, 13.2, 15.4],
+			[
+				opening("x", 87.7, rounded(y + 1, z + 1.2, 11.2, 5.6, 0.5)),
+				opening("x", 87.7, rounded(y + 1, z + 8.4, 11.2, 5.6, 0.5)),
+				opening("x", 87.7, rect(y + 2, z + 4.6, 9.2, 1.4), tongue),
+				opening("x", 87.7, rect(y + 2, z + 11.8, 9.2, 1.4), tongue),
+			],
+		);
+	return [
+		prism("pi", BOARD, "z", rounded(0, 0, 85, 56, 3), 0, z, [
+			...HOLES.flatMap(([x, y]) => hole(x, y, z)),
+			line(z, [
+				[24, 41],
+				[24, 45],
+				[20, 48.5],
+			]),
+			line(z, [
+				[27, 41],
+				[27, 46],
+				[29, 49],
+			]),
+			line(z, [
+				[30, 41],
+				[30, 45],
+				[33, 48.5],
+			]),
+			line(z, [
+				[44, 28],
+				[50, 28],
+				[54, 31],
+			]),
+			line(z, [
+				[44, 25],
+				[51, 25],
+				[55, 29],
+			]),
+			line(z, [
+				[64, 33],
+				[68, 33],
+				[70, 35],
+			]),
+			line(z, [
+				[64, 30],
+				[70, 30],
+			]),
+			line(z, [
+				[18, 27],
+				[10, 27],
+				[7, 30],
+			]),
+			line(z, [
+				[18, 30],
+				[11, 30],
+				[7, 33],
+			]),
+			line(z, [
+				[47.5, 18],
+				[47.5, 21],
+				[44, 24],
+			]),
+			words([19, 43, z], "Raspberry Pi 5", 3.6),
+		]),
+		// Processor, memory, I/O controller, power, radio.
+		chip(
+			"pi",
+			METAL,
+			[18.5, 22, z],
+			[17.5, 17.5, 1.8],
+			[words([20.6, 30.4, z + 1.8], "BCM2712", 2.9, [0.45, 0.01, 250])],
+			1,
+		),
+		chip("pi", CHIP, [37.6, 27, z], [6.4, 12, 1.1]),
+		chip("pi", CHIP, [54.5, 25, z], [10, 10, 1.2], [words([56.6, 29, z + 1.2], "RP1", 3)], 0.4),
+		chip("pi", CHIP, [11, 11, z], [6, 6, 1]),
+		chip("pi", METAL, [8.5, 36.5, z], [9, 10, 1.6], [], 0.6),
+		chip("pi", STEEL, [20, 10.5, z], [3.4, 3.4, 1.8]),
+		chip("pi", STEEL, [24.8, 10.5, z], [3.4, 3.4, 1.8]),
+		// The camera and display sockets, the PCIe socket, the fan's.
+		chip("pi", BLACK, [45.8, 4.5, z], [3, 13.4, 2.8]),
+		chip("pi", BLACK, [52.4, 4.5, z], [3, 13.4, 2.8]),
+		chip("pi", BLACK, [1.2, 21.5, z], [3.4, 13, 2.6]),
+		chip("pi", WHITE, [63.4, 42.2, z], [4.6, 5.4, 4]),
+		// Power, the two HDMI, and the button's little block.
+		chip("pi", METAL, [6.7, -1.2, z], [9, 7.4, 3.2], [opening("y", -1.2, rounded(7.6, z + 0.6, 7.2, 2, 1))], 0),
+		chip("pi", METAL, [22.5, -1.2, z], [6.6, 7.6, 3.2], [opening("y", -1.2, rect(23.3, z + 0.7, 5, 1.8))]),
+		chip("pi", METAL, [35.9, -1.2, z], [6.6, 7.6, 3.2], [opening("y", -1.2, rect(36.7, z + 0.7, 5, 1.8))]),
+		// Network and USB.
+		chip(
+			"pi",
+			METAL,
+			[66, 2.4, z],
+			[21.4, 15.9, 13.4],
+			[
+				opening("x", 87.4, rounded(4.3, z + 2.2, 12, 8.4, 0.6)),
+				opening("x", 87.4, rect(4.6, z + 11.2, 2.4, 1.2), [0.75, 0.17, 145]),
+				opening("x", 87.4, rect(13.6, z + 11.2, 2.4, 1.2), [0.8, 0.14, 80]),
+			],
+		),
+		usb(21.6, BLUE),
+		usb(39.6, BLACK),
+		...header("pi", z, 9),
+	];
+}
+
+function hat(): Solid<Part>[] {
+	const z = THICK;
+	return [
+		prism("hat", HAT_BOARD, "z", rounded(0, 0, 65, 56.5, 3), 0, z, [
+			...HOLES.flatMap(([x, y]) => hole(x, y, z)),
+			line(z, [
+				[5, 25],
+				[14, 25],
+				[17, 22],
+			]),
+			line(z, [
+				[5, 28],
+				[21, 28],
+			]),
+			line(z, [
+				[5, 31],
+				[14, 31],
+				[17, 34],
+			]),
+			line(z, [
+				[43, 24],
+				[47, 24],
+			]),
+			line(z, [
+				[43, 28],
+				[47, 28],
+			]),
+			line(z, [
+				[43, 32],
+				[47, 32],
+			]),
+			line(z, [
+				[28, 39],
+				[28, 43],
+				[24, 47],
+			]),
+			line(z, [
+				[34, 39],
+				[34, 43],
+				[38, 47],
+			]),
+			words([10, 6.5, z], "AI HAT+ 2", 4.6),
+		]),
+		// The Hailo: its carrier, its lid. Its memory beside it.
+		chip("hat", CHIP, [21, 17, z], [22, 22, 1], [], 0.6),
+		chip(
+			"hat",
+			[0.5, 0.012, 250],
+			[23.4, 19.4, z + 1],
+			[17.2, 17.2, 1.3],
+			[words([25.3, 28, z + 2.3], "HAILO", 4.5, WHITE), words([27.3, 23.4, z + 2.3], "10H", 3.6, GOLD)],
+			1.4,
+		),
+		chip("hat", BLACK, [47, 17.6, z], [9, 9.6, 1.1]),
+		chip("hat", BLACK, [47, 29.4, z], [9, 9.6, 1.1]),
+		chip("hat", BLACK, [1.2, 21.5, z], [3.4, 13, 2.2]),
+		chip("hat", STEEL, [45, 6, z], [4.4, 4.4, 2.2]),
+		chip("hat", STEEL, [51.4, 6, z], [4.4, 4.4, 2.2]),
+		chip("hat", CHIP, [11, 38, z], [5, 5, 1]),
+		...header("hat", z, 7.6),
+	];
+}
+
+/** The camera, upright, looking along +x; its board's middle at y 11, where the cable leaves for the Raspberry Pi. */
+function camera(): Solid<Part>[] {
+	const right: Vec = [1, 0, 0];
+	const ring = (y: number, z: number): Mark[] => [
+		{ kind: "area", side: right, points: round(y, z, 2).map(([a, b]): Vec => [1.2, a, b]), color: GOLD },
+		{ kind: "area", side: right, points: round(y, z, 1.1).map(([a, b]): Vec => [1.2, a, b]), color: DARK },
+	];
+	return [
+		prism("camera", BOARD, "x", rounded(-1.5, 0, 25, 23.9, 2), 0, 1.2, [
+			...ring(0.5, 21.9),
+			...ring(21.5, 21.9),
+			...ring(0.5, 9.4),
+			...ring(21.5, 9.4),
+		]),
+		prism("camera", BLACK, "x", rect(1, 0.8, 20, 3.2), 1.2, 3.4),
+		prism("camera", CHIP, "x", rounded(5.4, 8.8, 11.2, 11.2, 0.8), 1.2, 5.2),
+		prism("camera", STEEL, "x", round(11, 14.4, 5), 5.2, 7),
+		prism("camera", BLACK, "x", round(11, 14.4, 4.3), 7, 8.4, [
+			{
+				kind: "area",
+				side: right,
+				points: round(11, 14.4, 3).map(([a, b]): Vec => [8.4, a, b]),
+				color: [0.24, 0.06, 285],
+			},
+			{ kind: "area", side: right, points: round(11, 14.4, 1.5).map(([a, b]): Vec => [8.4, a, b]), color: DARK },
+			{
+				kind: "area",
+				side: right,
+				points: round(12.4, 15.8, 0.6, 10).map(([a, b]): Vec => [8.4, a, b]),
+				color: WHITE,
+			},
+		]),
+	];
+}
+
+const PI = raspberryPi();
+const HAT = hat();
+const CAMERA = camera();
+
+/** Halfway from `a` to `b` at 0.5. */
+const between = (a: number, b: number, at: number): number => a + (b - a) * at;
+
+/** How far each part is from where the Raspberry Pi's corner is. */
+export function offsets(open: number): Readonly<Record<Part, Vec>> {
+	return {
+		pi: [0, 0, 0],
+		hat: [0, 0, between(14.5, 46, open)],
+		camera: [between(-22, -50, open), between(0, 2, open), between(15, 34, open)],
+	};
+}
+
+/** A ribbon `width` wide along y around `middle`, through the points of a curve (`a` to `d`, pulled by `b` and `c`). */
+function ribbon(
+	color: Color,
+	middle: readonly [number, number],
+	width: number,
+	curve: readonly [Flat, Flat, Flat, Flat],
+) {
+	const steps = 16;
+	const points = Array.from({ length: steps + 1 }, (_, step): Vec => {
+		const t = step / steps;
+		const at = (axis: 0 | 1): number =>
+			(1 - t) ** 3 * curve[0][axis] +
+			3 * (1 - t) ** 2 * t * curve[1][axis] +
+			3 * (1 - t) * t ** 2 * curve[2][axis] +
+			t ** 3 * curve[3][axis];
+		return [at(0), between(middle[0], middle[1], t), at(1)];
+	});
+	return points.slice(1).map((to, at) => {
+		const from = points[at]!;
+		const half = width / 2;
+		return sheet<Piece>("cable", color, [
+			[from[0], from[1] - half, from[2]],
+			[from[0], from[1] + half, from[2]],
+			[to[0], to[1] + half, to[2]],
+			[to[0], to[1] - half, to[2]],
+		]);
+	});
+}
+
+/** Everything, together at 0 and apart at 1. */
+export function scene(open: number): Solid<Piece>[] {
+	const at = offsets(open);
+	const up = at.hat[2];
+	const posts = HOLES.flatMap(([x, y]) => {
+		const low = between(THICK, 15, open);
+		const top = between(up + THICK, up + 17, open);
+		return [
+			prism<Piece>("screw", STEEL, "z", round(x, y, 2.4, 6), low, low + 12.6),
+			prism<Piece>("screw", METAL, "z", round(x, y, 2.5, 14), top, top + 1.5),
+			...(open < 0.15 ? [] : [prism<Piece>("screw", STEEL, "z", round(x, y, 1.1, 8), top - 5 * open, top)]),
+		];
+	});
+	const [cx, cy, cz] = at.camera;
+	return [
+		...PI,
+		...posts,
+		// From the HAT's edge round to the Raspberry Pi's PCIe socket.
+		...ribbon(AMBER, [28, 28], 11, [
+			[1.4, up + THICK + 1.2],
+			[-13 - 6 * open, up + THICK + 1.5],
+			[-13 - 6 * open, 4],
+			[1.4, 3.4],
+		]),
+		// From under the camera to the Raspberry Pi's camera socket.
+		...ribbon(WHITE, [cy + 11, 11.2], 12, [
+			[cx + 2.4, cz + 1],
+			[cx + 4, cz - between(9, 26, open)],
+			[between(30, 40, open), between(9, 27, open)],
+			[47.3, 4.4],
+		]),
+		...HAT.map((solid) => moved(solid, at.hat)),
+		...CAMERA.map((solid) => moved(solid, at.camera)),
+	];
+}
+
+/** Where each part's label points to. */
+export function anchors(open: number): Readonly<Record<Part, Vec>> {
+	const at = offsets(open);
+	return {
+		pi: [87.7, 28, 9],
+		hat: [40.6, 28, at.hat[2] + 3.9],
+		camera: [at.camera[0] + 1.2, at.camera[1] - 1.5, at.camera[2] + 16],
+	};
+}

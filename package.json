@@ -19,7 +19,8 @@
 		"./hailo-detection/contract": "./plugins/hailo-detection/contract.ts",
 		"./hailo-pose/contract": "./plugins/hailo-pose/contract.ts",
 		"./hailo-segmentation/contract": "./plugins/hailo-segmentation/contract.ts",
-		"./hailo-depth/contract": "./plugins/hailo-depth/contract.ts"
+		"./hailo-depth/contract": "./plugins/hailo-depth/contract.ts",
+		"./workbench/contract": "./plugins/workbench/contract.ts"
 	},
 	"chord": {
 		"plugins": [
@@ -44,7 +45,8 @@
 		"check": "tsc -p . && biome check --error-on-warnings . && pi-roam plugin check .",
 		"test": "node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/register --test --test-timeout=120000 \"plugins/*/test/*.test.ts\" \"starter/test/*.test.ts\"",
 		"test:models": "uv run -q --no-project --with numpy --with opencv-python-headless python -B -m unittest discover -s starter/test",
-		"test:page": "node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/register --test --test-timeout=120000 --test-force-exit \"plugins/*/test/*.test.tsx\"",
-		"demo": "node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/register scripts/demo.ts"
+		"test:page": "PI_ROAM_BROWSER_TESTS=1 node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/register --test --test-timeout=120000 --test-force-exit \"plugins/*/test/*.test.tsx\" \"plugins/circuit-board/test/*.test.ts\" \"plugins/workbench/test/workbench.test.ts\"",
+		"demo": "node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/register scripts/demo.ts",
+		"look": "node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/register scripts/look-shots.ts"
 	}
 }

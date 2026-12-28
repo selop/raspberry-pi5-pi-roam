@@ -1,0 +1,230 @@
+/* The hardware over a new session's composer (workbench.tsx). The accents are the circuit board look's where it is on
+ * (`--board-…`), Pi's own where it is off. */
+
+.bench {
+	--accent: var(--board-gold, var(--semantic-color-border-information));
+
+	container-type: inline-size;
+	position: relative;
+	inline-size: 100%;
+	/* In a low window it gives way, so the composer stays in sight. */
+	max-inline-size: clamp(20rem, (100cqb - 19rem) * 1.9, 52rem);
+	margin-inline: auto;
+	margin-block-end: var(--semantic-dimension-space-gap-medium);
+}
+
+.scene {
+	display: block;
+	inline-size: 100%;
+	block-size: auto;
+	overflow: visible;
+	cursor: grab;
+	touch-action: pan-y;
+	user-select: none;
+	-webkit-user-select: none;
+}
+
+.scene:active {
+	cursor: grabbing;
+}
+
+.scene path {
+	stroke-linejoin: round;
+}
+
+.scene text {
+	font-family: var(--semantic-font-family-ui);
+	font-weight: 600;
+}
+
+.scene [data-piece] {
+	transition: translate var(--semantic-transition-movement-disclosure);
+}
+
+.scene:not(:active) :is([data-piece="pi"], [data-piece="hat"], [data-piece="camera"]) {
+	cursor: pointer;
+}
+
+/* The part under the pointer, or whose label is, comes up a little and gets a gold edge. */
+.scene[data-over="pi"] [data-piece="pi"],
+.scene[data-over="hat"] [data-piece="hat"],
+.scene[data-over="camera"] [data-piece="camera"] {
+	translate: 0 -5px;
+}
+
+.scene[data-over="pi"] [data-piece="pi"] > path:not([stroke="none"], [fill="none"]),
+.scene[data-over="hat"] [data-piece="hat"] > path:not([stroke="none"], [fill="none"]),
+.scene[data-over="camera"] [data-piece="camera"] > path:not([stroke="none"], [fill="none"]) {
+	stroke: var(--accent);
+	stroke-width: 0.9;
+}
+
+.floor {
+	mask-image: radial-gradient(ellipse 36% 34% at 50% 47%, #000 25%, transparent 100%);
+	pointer-events: none;
+}
+
+.floor path {
+	fill: none;
+	stroke: var(--semantic-color-border-secondary);
+	stroke-width: 0.6;
+}
+
+.floor .axis {
+	stroke: var(--board-berry, var(--semantic-color-border-negative));
+	stroke-opacity: 0.55;
+	stroke-width: 1;
+}
+
+.lead {
+	fill: none;
+	stroke: var(--accent);
+	stroke-width: 1.25;
+	stroke-linecap: round;
+	pointer-events: none;
+}
+
+.labels {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+}
+
+/* Where each label's line ends (`LEADS`), in the picture's 760 by 400. */
+.label {
+	position: absolute;
+	pointer-events: auto;
+}
+
+.label[data-workbench-part="camera"] {
+	inset-block-start: 59%;
+	left: 0;
+}
+
+.label[data-workbench-part="hat"] {
+	inset-block-start: 24%;
+	left: 75.5%;
+	translate: 0 -50%;
+}
+
+.label[data-workbench-part="pi"] {
+	inset-block-start: 69%;
+	left: 78.7%;
+	translate: 0 -50%;
+}
+
+.way {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 0;
+	max-inline-size: 13rem;
+	padding: var(--semantic-dimension-space-padding-small) var(--semantic-dimension-space-padding-large);
+	border: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
+	border-radius: var(--semantic-dimension-radius-medium);
+	background: var(--semantic-color-background-canvas);
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-secondary);
+	text-align: start;
+	text-decoration: none;
+	white-space: nowrap;
+	cursor: pointer;
+	transition: border-color var(--semantic-transition-feedback);
+}
+
+.label[data-over] .way:not(:disabled),
+.way:is([data-popup-open]) {
+	border-color: var(--accent);
+}
+
+.way:focus-visible {
+	outline: var(--semantic-dimension-border-width-focus-halo) solid var(--semantic-color-focus-halo);
+	outline-offset: 0;
+}
+
+.way:disabled {
+	cursor: default;
+}
+
+.title {
+	font-weight: var(--semantic-font-weight-ui-emphasis);
+}
+
+.state {
+	display: flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-control-gap-medium);
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+	font-variant-numeric: tabular-nums;
+}
+
+.led {
+	flex: none;
+	inline-size: 0.5rem;
+	block-size: 0.5rem;
+	border-radius: 50%;
+	background: var(--semantic-color-border-warning);
+}
+
+.led[data-status="online"] {
+	background: var(--semantic-color-border-positive);
+}
+
+.led[data-status="offline"] {
+	background: var(--semantic-color-border-negative);
+}
+
+.toggle {
+	position: absolute;
+	inset-block-end: 0;
+	left: 0;
+}
+
+/* Narrow, the labels stand under the picture and their lines go. */
+@container (width < 38rem) {
+	.lead {
+		display: none;
+	}
+
+	.labels {
+		position: static;
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: var(--semantic-dimension-space-gap-small);
+	}
+
+	.labels .label {
+		position: static;
+		translate: none;
+	}
+
+	.toggle {
+		inset-block: 0 auto;
+		left: auto;
+		right: 0;
+	}
+}
+
+/* The start block with the scene in it: it starts at the top, and the scene stands where Pi's mark did. */
+:is([data-coding-start], [data-coding-project]) > :has([data-workbench]) {
+	padding-block-start: var(--semantic-dimension-space-padding-large);
+}
+
+[data-coding-start-composer]:has(> [data-workbench]) > div:has(> [data-coding-start-places]) > :first-child {
+	display: none;
+}
+
+/* With a phone's keyboard up there is room for the message only. */
+@media (pointer: coarse) and (not (any-pointer: fine)) {
+	[data-coding-start-composer]:has([data-composer-field]:focus-within) > [data-workbench] {
+		display: none;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.scene [data-piece] {
+		transition: none;
+	}
+}

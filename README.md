@@ -50,6 +50,16 @@ works, step by step from the HAT to HailoRT. Any program can feed them: [the rec
 | [`selop.hailo-segmentation`](plugins/hailo-segmentation/README.md) | the outline of each thing |
 | [`selop.hailo-depth`](plugins/hailo-depth/README.md) | how far everything is |
 
+**Hardware on the start screen** (`selop.workbench`): the Raspberry Pi 5, its HAT and its camera, to turn, take apart and press:
+each part opens its plugin. [More](plugins/workbench/README.md).
+
+![The three parts, taken apart, with their cables and labels](plugins/workbench/demo.webp)
+
+**Circuit board look** (`selop.circuit-board`): Pi's own pages as a Raspberry Pi 5, with round corners, solder mask green and gold
+traces. [More](plugins/circuit-board/README.md).
+
+![A session with round corners and gold traces in the sidebar](plugins/circuit-board/demo.webp)
+
 Without the prompt: on Pi's Plugins page, **Add plugin** `git:github.com/selop/raspberry-pi5-pi-roam`, turn on the ones you
 want, then **+ New** → **Raspberry Pi**, and **+ New** → **Object detection** or another.
 

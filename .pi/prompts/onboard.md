@@ -45,6 +45,8 @@ Let me fix the hardware or install packages myself. The rest can go on without t
 | `selop.hailo-pose`, Pose estimation | as above, and I want to see how people stand or move |
 | `selop.hailo-segmentation`, Instance segmentation | as above, and I want outlines instead of boxes |
 | `selop.hailo-depth`, Depth estimation | as above, and I want to know what is near and far |
+| `selop.workbench`, Hardware on the start screen | I ask for it, or once the monitor and the use cases are on: it needs all of them |
+| `selop.circuit-board`, Circuit board look | I ask for it: Pi's pages in round corners, green and gold, for everyone on this Pi |
 
 The last four are use cases, one plugin each. Suggest object detection to start with, name the other three in a line each, and let me
 pick any mix: they can share the chip, each more makes every one slower.
