@@ -72,6 +72,16 @@ it("hot turns on at the limit, clears 3° below, and comes back only after half 
 	assert.deepEqual(kinds(alarms), ["1 +hot", "3 -hot", "31 +hot"]);
 });
 
+it("a camera that was there and is gone alarms until it is back, once the Raspberry Pi has started", () => {
+	const camera = { name: "imx708", size: null };
+	const at = (minute: number, cameras: Snapshot["cameras"], uptime = 1000) =>
+		online(T0 + minute * MIN, snap({ cameras, uptime }));
+	const alarms = run([at(0, [camera, camera]), at(1, [], 20), at(3, [camera]), at(4, null), at(5, [camera, camera])]);
+	assert.deepEqual(kinds(alarms), ["3 +camera", "5 -camera"]);
+	assert.equal(alarms[0]!.detail, "imx708 (2) not found any more");
+	assert.deepEqual(run([at(0, []), at(1, [])]), [], "one without a camera never does");
+});
+
 it("throttling and a weak supply are apart", () => {
 	const throttled = { now: ["under-voltage", "throttled"], past: [] };
 	const alarms = run([online(T0), online(T0 + MIN, snap({ throttled, voltage: 4.7 }))]);

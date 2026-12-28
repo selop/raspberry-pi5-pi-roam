@@ -1,7 +1,7 @@
 # Raspberry Pi monitor
 
 Watches any Raspberry Pi over SSH, with nothing installed on it: CPU, memory, temperature, throttling, power, fan, disk,
-busiest processes, systemd services and their log. Alarms for a hot, throttled, underpowered or unreachable Pi and for
+camera, busiest processes, systemd services and their log. Alarms for a hot, throttled, underpowered or unreachable Pi and for
 failing services land in the Inbox.
 
 ![The monitor: a rising temperature raises an alarm](demo.webp)
@@ -26,7 +26,8 @@ Make one for each Raspberry Pi.
 
 One `ssh <host> sh -s` stays open while Pi runs, also with no page open. The script it sends prints a sample every 5 s
 from `/proc`, `/sys`, `systemctl` and `vcgencmd`, and follows the services' journal, so a log line shows within a
-second (records for programs, `[TAG] {json}`, stay out of the log). After a drop it connects again (2 s, doubling to a minute). What a model doesn't tell (the 5 V supply before
+second (records for programs, `[TAG] {json}`, stay out of the log). After a drop it connects again (2 s, doubling to a minute). Cameras are what `rpicam-hello` lists, asked when the
+kernel's video devices change and once a minute; who uses one, only for programs of the SSH user. What a model doesn't tell (the 5 V supply before
 the Pi 5, a fan) is left out. System services' logs need the SSH user in the `systemd-journal` or `adm` group.
 
 The last 30 minutes of numbers and 200 log lines are in memory: they start anew when Pi or this plugin restarts, or
@@ -40,6 +41,7 @@ its settings change. Settings and the last 50 alarms are stored.
 | `hot` | at the alarm temperature | 3° below it |
 | `throttled` | the firmware slows it down now | it stops |
 | `power` | under-voltage now, or the 5 V supply under 4.8 V | neither |
+| `camera` | a camera that was there is gone (ribbon or USB) | it is back |
 | `service` | a watched service isn't active, or restarted by itself | all are active |
 
 An alarm goes to the Inbox of the place's Editors and Admins, to acknowledge; it leaves by itself after a day. Each kind

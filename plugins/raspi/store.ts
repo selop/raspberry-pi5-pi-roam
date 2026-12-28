@@ -1,11 +1,15 @@
 // What is stored, one row per Pi: the place it was made in, its settings and its newest alarms.
 import {
 	arr,
+	bool,
 	eq,
+	evolveTable,
 	type FacetHost,
 	json,
 	method,
+	num,
 	obj,
+	oneOf,
 	type PiRoamPrincipal,
 	queries,
 	query,
@@ -15,16 +19,26 @@ import {
 import { ALARMS_MAX, Alarm, PiId, Settings } from "./contract.ts";
 import { raspiPlugin } from "./plugin.ts";
 
-const Rows = raspiPlugin.table("pis", {
+const AlarmV1 = obj({
+	at: num(),
+	kind: oneOf("unreachable", "hot", "throttled", "power", "service"),
+	detail: str(),
+	cleared: bool(),
+});
+/** Version 1: its alarms knew no `camera`. */
+const RowsV1 = raspiPlugin.table("pis", {
 	version: 1,
 	columns: {
 		pi: str<PiId>(),
 		workspace: WorkspaceId,
 		settings: json(Settings, { version: 1 }),
-		alarms: json(arr(Alarm), { version: 1 }),
+		alarms: json(arr(AlarmV1), { version: 1 }),
 	},
 	key: ["pi"],
 });
+const Rows = evolveTable(RowsV1, (t) =>
+	t.json("alarms", json(arr(Alarm), { version: 2, migrate: (old) => old as Alarm[] })),
+);
 
 const Row = obj({ pi: PiId, workspace: WorkspaceId, settings: Settings, alarms: arr(Alarm) });
 

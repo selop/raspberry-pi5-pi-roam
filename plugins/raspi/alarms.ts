@@ -2,7 +2,7 @@
 // away. The monitor runs it at each sample, at a drop, and every 30 s while the Pi is away.
 import type { Alarm, AlarmKind, Now, Service, Snapshot } from "./contract.ts";
 
-const KINDS: readonly AlarmKind[] = ["unreachable", "hot", "throttled", "power", "service"];
+const KINDS: readonly AlarmKind[] = ["unreachable", "hot", "throttled", "power", "service", "camera"];
 const MINUTE = 60_000;
 /** SSH over Wi-Fi drops for seconds now and then; only this long without the Pi, with this machine awake, is an alarm. */
 export const UNREACHABLE = 10 * MINUTE;
@@ -14,6 +14,8 @@ export const QUIET = 30 * MINUTE;
 const COOLER = 3;
 /** A 5 V supply below this is sagging. */
 export const SAG = 4.8;
+/** A camera comes up some seconds after the start: before this a missing one means nothing. */
+const STARTING_S = 120;
 /** A restart from here this recent explains a service's alarm. */
 const PLANNED = 3 * MINUTE;
 
@@ -23,6 +25,8 @@ export type Watch = {
 	readonly fired: Partial<Record<AlarmKind, number>>;
 	/** Restarts per service at the last sample; `null` before the first. */
 	readonly restarts: Readonly<Record<string, number>> | null;
+	/** Every camera seen so far: one of them missing is an alarm, a Raspberry Pi without any never. */
+	readonly cameras: readonly string[];
 	/** While away: since when this machine is awake without the Pi, and its last look. */
 	readonly away: { readonly since: number; readonly last: number } | null;
 };
@@ -39,9 +43,19 @@ export type Look = Pick<Now, "status" | "down" | "error"> & {
 /** An alarm to record; `planned` when a restart from here explains it, so nobody needs telling. */
 export type Fired = Alarm & { readonly planned: boolean };
 
-export const WATCHING: Watch = { active: [], fired: {}, restarts: null, away: null };
+export const WATCHING: Watch = { active: [], fired: {}, restarts: null, cameras: [], away: null };
 
 const keyOf = ({ name, user }: Pick<Service, "name" | "user">) => `${user ? "user" : "system"} ${name}`;
+
+/** Each camera by its name, a second one of a name as `imx708 (2)`. */
+function camerasOf(sample: Snapshot): string[] {
+	const seen = new Map<string, number>();
+	return (sample.cameras ?? []).map(({ name }) => {
+		const nth = (seen.get(name) ?? 0) + 1;
+		seen.set(name, nth);
+		return nth === 1 ? name : `${name} (${nth})`;
+	});
+}
 
 function awayNow(watch: Watch, look: Look): Watch["away"] {
 	if (look.status !== "offline" || look.down === null) return null;
@@ -76,6 +90,11 @@ function found(watch: Watch, look: Look, away: Watch["away"]): Partial<Record<Al
 			...(each.active === "active" ? [] : [`${each.name} is ${each.active}`]),
 		];
 	});
+	if (sample.cameras !== null && sample.uptime >= STARTING_S) {
+		const here = camerasOf(sample);
+		const gone = watch.cameras.filter((name) => !here.includes(name));
+		wrong.camera = gone.length > 0 ? `${gone.join(", ")} not found any more` : null;
+	}
 	wrong.service = services.length > 0 ? services.join("; ") : null;
 	return wrong;
 }
@@ -111,5 +130,7 @@ export function evaluate(watch: Watch, look: Look): { watch: Watch; alarms: Fire
 		look.snapshot === null
 			? watch.restarts
 			: Object.fromEntries(look.snapshot.services.map((each) => [keyOf(each), each.restarts]));
-	return { watch: { active: [...active], fired, restarts, away }, alarms };
+	const cameras =
+		look.snapshot === null ? watch.cameras : [...new Set([...watch.cameras, ...camerasOf(look.snapshot)])];
+	return { watch: { active: [...active], fired, restarts, cameras, away }, alarms };
 }

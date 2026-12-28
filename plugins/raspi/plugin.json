@@ -3,7 +3,7 @@
 	"name": "selop.raspi",
 	"version": "0.1.0",
 	"title": "Raspberry Pi monitor",
-	"description": "Watches any Raspberry Pi over SSH, with nothing installed on it: CPU, memory, temperature, throttling, power, fan, disk, busiest processes, systemd services and their log. Alarms for a hot, throttled, underpowered or unreachable Pi and for failing services land in the Inbox.",
+	"description": "Watches any Raspberry Pi over SSH, with nothing installed on it: CPU, memory, temperature, throttling, power, fan, disk, camera, busiest processes, systemd services and their log. Alarms for a hot, throttled, underpowered or unreachable Pi and for failing services land in the Inbox.",
 	"icon": "memory",
 	"default": "off"
 }

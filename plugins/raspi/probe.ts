@@ -46,6 +46,23 @@ unit() {
   shown=$(systemctl $scope show "$2" $props --timestamp=unix 2>/dev/null) || shown=$(systemctl $scope show "$2" $props 2>/dev/null)
   echo "unit $1 $2 $(echo "$shown" | tr '\\n' '\\t')"
 }
+# The camera tool names each camera and its size, but starting it every 5 s is too much: only when the kernel's own list
+# of video devices changed, and once more after a while, since a camera comes up some seconds after the start.
+cameras() {
+  seen=$(cat /sys/class/video4linux/*/name 2>/dev/null | cksum)
+  if [ "$seen" != "$video" ] || [ "$asked" -ge 12 ]; then
+    video=$seen
+    asked=0
+    tool=$(command -v rpicam-hello || command -v libcamera-hello) || { found=; return; }
+    found=$(echo "cameras yes"; timeout 10 "$tool" --list-cameras 2>/dev/null | sed -n 's/^\\([0-9][0-9]* : .*\\)/camera \\1/p')
+  fi
+  asked=$((asked + 1))
+  [ -n "$found" ] || return
+  echo "$found"
+  for pid in $(fuser /dev/media* /dev/video* 2>/dev/null); do echo "camerauser $(ps -o args= -p "$pid" | cut -c1-200)"; done
+}
+video=none
+asked=0
 hz=$(getconf CLK_TCK)
 then=
 while :; do
@@ -61,6 +78,7 @@ while :; do
   echo "disk $(df -B1 --output=target,size,used / | tail -1)"
   echo "fan $(cat /sys/devices/platform/cooling_fan/hwmon/*/fan1_input 2>/dev/null | head -1)"
   echo "volt $(vcgencmd pmic_read_adc EXT5V_V 2>/dev/null)"
+  cameras
 ${shown}
   now=$(cut -d' ' -f1 /proc/uptime)
   cat /proc/[0-9]*/stat 2>/dev/null | awk '{ r = $0; sub(/.*\\) /, "", r); split(r, f, " "); o = index($0, "(")

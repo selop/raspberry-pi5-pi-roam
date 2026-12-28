@@ -18,6 +18,7 @@ export function PiScreen({ held }: ThingViewProps<typeof PiKind, typeof PI_READ>
 	const { now, alarms, settings } = held.data;
 	const { snapshot } = now;
 	const logs = held.can.logs;
+	const cameraGone = alarms.find(({ kind }) => kind === "camera")?.cleared === false;
 	const line =
 		now.status === "online" && snapshot !== null
 			? t("upFor", duration(snapshot.uptime, locale))
@@ -38,6 +39,7 @@ export function PiScreen({ held }: ThingViewProps<typeof PiKind, typeof PI_READ>
 			{snapshot === null ? null : (
 				<div className={styles.sample} data-stale={now.status === "online" ? undefined : ""}>
 					<Numbers history={held.data.history} hot={settings?.hot} snapshot={snapshot} />
+					{cameraGone ? <p className={styles.bad}>{t("cameraGone")}</p> : null}
 					<Services held={held} services={snapshot.services} />
 					<Section title={t("processes")}>
 						<ul className={styles.list}>
@@ -90,7 +92,7 @@ type NumbersProps = {
 
 function Numbers({ snapshot, history, hot = Number.POSITIVE_INFINITY }: NumbersProps) {
 	const { t } = useMessages(messages);
-	const { cpu, load, memory, temperature, throttled, voltage, fan, disk } = snapshot;
+	const { cpu, load, memory, temperature, throttled, voltage, fan, disk, cameras, cameraUsers } = snapshot;
 	const slowed = throttled !== null && throttled.now.length > 0;
 	return (
 		<dl className={styles.numbers}>
@@ -120,6 +122,22 @@ function Numbers({ snapshot, history, hot = Number.POSITIVE_INFINITY }: NumbersP
 			)}
 			{voltage === null ? null : <Figure bad={voltage < SAG} label={t("power")} value={`${voltage.toFixed(2)} V`} />}
 			{fan === null ? null : <Figure label={t("fan")} value={`${fan} rpm`} />}
+			{cameras === null ? null : (
+				<Figure
+					label={t("camera")}
+					note={
+						cameras.length === 0
+							? undefined
+							: cameraUsers.length === 0
+								? t("cameraFree")
+								: t("cameraUsed", cameraUsers.join(", "))
+					}
+					value={
+						cameras.map(({ name, size }) => (size === null ? name : `${name} · ${size}`)).join(", ") ||
+						t("noCamera")
+					}
+				/>
+			)}
 			<Figure label={t("disk")} value={t("of", formatBytes(disk.used), formatBytes(disk.size))} />
 		</dl>
 	);

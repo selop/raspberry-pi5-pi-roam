@@ -1,4 +1,5 @@
 // Asking a Raspberry Pi for its Hailo chip: the command, and its answer read. Pure.
+import { nameOf } from "../parse.ts";
 import type { Chip } from "./schema.ts";
 
 /**
@@ -23,15 +24,6 @@ for pid in $(fuser "$device" 2>/dev/null); do echo "user $(ps -o pid=,args= -p "
 timeout 8 hailortcli fw-control identify 2>&1 | sed 's/^/identify /'
 true
 `;
-
-/** A program by its short name: the script for an interpreter's (`python see.py`), else the program itself. */
-function nameOf(args: string): string {
-	const words = args.split(/\s+/);
-	const program = words[0]!.split("/").at(-1)!;
-	if (!/^(python|node|bash|sh)[\d.]*$/.test(program)) return program;
-	const script = words.slice(1).find((word) => !word.startsWith("-"));
-	return script?.split("/").at(-1) ?? program;
-}
 
 export function chipOf(stdout: string): Chip {
 	const lines = stdout.split("\n");

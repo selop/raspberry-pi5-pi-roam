@@ -24,6 +24,8 @@ describe("a sample", () => {
 			disk: { size: 62239682560, used: 18944454656 },
 			fan: 2489,
 			voltage: 5.08,
+			cameras: [{ name: "imx708", size: "4608 × 2592" }],
+			cameraUsers: ["camera.py"],
 			processes: [],
 			services: [
 				{ name: "my-app", user: true, active: "active", since: 1797696145000, restarts: 0 },
@@ -47,6 +49,13 @@ describe("a sample", () => {
 		const old = at({ throttled: "", volt: "", fan: "", temp: "" });
 		assert.deepEqual([old.throttled, old.voltage, old.fan, old.temperature], [null, null, null, null]);
 	});
+});
+
+it("tells no camera from no tool to look with", () => {
+	const cameras = (...only: string[]) => parseBlock({ at: 1, lines: only }).snapshot.cameras;
+	assert.deepEqual([cameras(), cameras("cameras yes")], [null, []]);
+	const usb = "camera 1 : HD Pro Webcam C920 [1920x1080 MJPEG] (/base/usb-0:1:1.0-046d:082d)";
+	assert.deepEqual(cameras("cameras yes", usb), [{ name: "HD Pro Webcam C920", size: "1920 × 1080" }]);
 });
 
 describe("the log", () => {

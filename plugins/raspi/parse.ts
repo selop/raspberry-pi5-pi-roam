@@ -58,11 +58,28 @@ function service(value: string): Service | undefined {
 	};
 }
 
+/** A program by its short name: the script for an interpreter's (`python see.py`), else the program itself. */
+export function nameOf(args: string): string {
+	const words = args.split(/\s+/);
+	const program = words[0]!.split("/").at(-1)!;
+	if (!/^(python|node|bash|sh)[\d.]*$/.test(program)) return program;
+	const script = words.slice(1).find((word) => !word.startsWith("-"));
+	return script?.split("/").at(-1) ?? program;
+}
+
+/** `0 : imx708 [4608x2592 10-bit RGGB] (/base/…)`, as the camera tool lists it. */
+function camera(value: string): NonNullable<Snapshot["cameras"]>[number] | undefined {
+	const match = /^\d+ : (.+?)(?: \[(\d+x\d+)[^\]]*\])?(?: \(.*\))?$/.exec(value);
+	return match === null ? undefined : { name: match[1]!, size: match[2]?.replace("x", " × ") ?? null };
+}
+
 /** A sample, its CPU measured against `before`, and its own counters for the next. */
 export function parseBlock({ at, lines }: Block, before?: Cpu): { snapshot: Snapshot; cpu: Cpu | undefined } {
 	const values = new Map<string, string>();
 	const processes: Snapshot["processes"] = [];
 	const services: Service[] = [];
+	const cameras: NonNullable<Snapshot["cameras"]> = [];
+	const users = new Set<string>();
 	for (const line of lines) {
 		const space = line.indexOf(" ");
 		const key = space < 0 ? line : line.slice(0, space);
@@ -73,6 +90,11 @@ export function parseBlock({ at, lines }: Block, before?: Cpu): { snapshot: Snap
 		} else if (key === "unit") {
 			const row = service(value);
 			if (row) services.push(row);
+		} else if (key === "camera") {
+			const found = camera(value);
+			if (found) cameras.push(found);
+		} else if (key === "camerauser") {
+			if (value !== "") users.add(nameOf(value));
 		} else values.set(key, value);
 	}
 	const text = (key: string) => values.get(key) ?? "";
@@ -96,6 +118,8 @@ export function parseBlock({ at, lines }: Block, before?: Cpu): { snapshot: Snap
 			disk: { size: Number(words("disk")[1]) || 0, used: Number(words("disk")[2]) || 0 },
 			fan: /^\d+$/.test(text("fan")) ? Number(text("fan")) : null,
 			voltage: volt === null ? null : Math.round(Number(volt[1]) * 100) / 100,
+			cameras: values.has("cameras") ? cameras : null,
+			cameraUsers: [...users],
 			processes,
 			services,
 		},

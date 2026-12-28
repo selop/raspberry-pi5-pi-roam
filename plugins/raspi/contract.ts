@@ -88,6 +88,10 @@ export const Snapshot = obj({
 	fan: orNull(num()),
 	/** The 5 V supply (Pi 5). */
 	voltage: orNull(num()),
+	/** The cameras the Raspberry Pi can use, ribbon and USB; `null` when it has no tool that lists them. */
+	cameras: orNull(arr(obj({ name: str(), size: orNull(str()) }))),
+	/** The programs using a camera now. */
+	cameraUsers: arr(str()),
 	/** The busiest processes, in percent of one core. */
 	processes: arr(obj({ pid: int(), cpu: num(), command: str() })),
 	services: arr(Service),
@@ -110,7 +114,7 @@ export type Point = Static<typeof Point>;
 export const LogLine = obj({ at: num(), unit: str(), text: str(), cursor: str() });
 export type LogLine = Static<typeof LogLine>;
 
-export const AlarmKind = oneOf("unreachable", "hot", "throttled", "power", "service");
+export const AlarmKind = oneOf("unreachable", "hot", "throttled", "power", "service", "camera");
 export type AlarmKind = Static<typeof AlarmKind>;
 /** An alarm that turned on, or went away (`cleared`). */
 export const Alarm = obj({ at: num(), kind: AlarmKind, detail: str(), cleared: bool() });
@@ -160,11 +164,13 @@ export const PiId = str<PiId>({ min: 1, max: 200 });
 
 /** An alarm in the Inbox of the place's Editors: someone acknowledges it, or it goes after a day. */
 export const AlarmRequest = raspiPlugin.request("alarm", {
-	version: 1,
+	version: 2,
 	input: obj({ host: str(), kind: AlarmKind, detail: str() }),
 	answer: obj({}),
 	answeredBy: { atLeast: editor },
 	title: messages.message("alarmTitle"),
 	describe: ({ host, detail }) => `${host}: ${detail}`,
 	lasts: 24 * 60 * 60 * 1000,
+	// Version 2 knows one more kind of alarm: what version 1 stored is good as it is.
+	migrate: { input: (old) => old as { host: string; kind: AlarmKind; detail: string }, answer: () => ({}) },
 });

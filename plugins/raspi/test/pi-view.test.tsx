@@ -27,6 +27,8 @@ it("shows the numbers and the log", async () => {
 	page.screen.getByText("Online");
 	page.screen.getByText("51.7 °C");
 	page.screen.getByText("5.08 V");
+	page.screen.getByText(/imx708 · 4608 × 2592/);
+	page.screen.getByText("in use by camera.py");
 	page.screen.getByText("raspi · Raspberry Pi 5 Model B Rev 1.1");
 });
 
