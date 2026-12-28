@@ -1,0 +1,140 @@
+// A Pi watched by a real server through an `ssh` of the test's own: samples and log with nobody looking, settings that
+// connect anew, restarts of watched services only, and who may do what.
+import assert from "node:assert/strict";
+import { afterEach, beforeEach, it } from "node:test";
+import { setTimeout } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
+import {
+	type Ctx,
+	BACKGROUND_CONTEXT as context,
+	type PiRoamPrincipal,
+	type Reference,
+	RequestInbox,
+	until,
+	type WorkspaceId,
+} from "@earendil-works/pi-roam/v1";
+import { makeThing, Things } from "@earendil-works/pi-roam/v1/server";
+import {
+	owner as machineOwner,
+	type PagePerson,
+	person,
+	refused,
+	type TestServer,
+	testServer,
+	thingsStore,
+	within,
+} from "@earendil-works/pi-roam/v1/testing";
+import { type PiId, PiKind } from "../contract.ts";
+import { fakeSsh, ranOn, removeFake, takeDown } from "./fake-ssh.node.ts";
+
+const ROOT = fileURLToPath(new URL("../", import.meta.url));
+const APP = { name: "my-app", user: true };
+const NGINX = { name: "nginx", user: false };
+
+const OWNER = () => ({ kind: "person", person: owner.person }) as const;
+
+let t: TestServer;
+let folder: string;
+let owner: PagePerson;
+let root: WorkspaceId;
+let pi: PiId;
+
+beforeEach(async () => {
+	folder = await fakeSsh();
+	t = await testServer({ plugins: [ROOT] }, context);
+	owner = await machineOwner(t, context);
+	({ root, pi } = await t.host.root(async (ctx) => {
+		const things = await ctx.get(Things, {});
+		const workspace = await things.pi({}, ctx);
+		const input = { host: "pi@raspi", services: [APP, NGINX] };
+		return {
+			root: workspace,
+			pi: (await makeThing(things, PiKind, { workspace, name: "Pi", input, by: OWNER() }, ctx)).thing,
+		};
+	}, context));
+});
+afterEach(async () => {
+	await t?.close(context);
+	await removeFake(folder);
+});
+
+async function as<T>(
+	who: PagePerson,
+	fn: (ref: Reference<typeof PiKind.contract>, ctx: Ctx<PiRoamPrincipal>) => Promise<T>,
+): Promise<T> {
+	const client = await t.client(who, context);
+	return client.root(async (ctx) => fn(await ctx.get(PiKind.contract, { workspace: root, thing: pi }), ctx), context);
+}
+
+it("samples the Pi and follows its log", async () => {
+	await as(owner, async (ref, ctx) => {
+		const now = await until(ref.now!, ({ snapshot }) => snapshot?.cpu === 5.7, within("the second sample", ctx));
+		assert.equal(now.status, "online");
+		assert.equal((await until(ref.history!, (points) => points.length === 2, within("the history", ctx))).length, 2);
+		assert.equal((await ref.readLog!({ limit: 5 }, ctx)).lines[0]!.text, "hello from the Pi");
+	});
+});
+
+it("connects anew for another host, and says why it can't", async () => {
+	await as(owner, async (ref, ctx) => {
+		await until(ref.now!, ({ status }) => status === "online", within("the first host", ctx));
+		await takeDown(folder);
+		await ref.configure!({ host: "pi@other" }, ctx);
+		const now = await until(ref.now!, ({ status }) => status === "offline", within("the drop", ctx));
+		assert.match(now.error ?? "", /No route to host/);
+		assert.equal(now.snapshot, null, "the other host's sample is gone");
+		const { settings } = await ref.status!({}, ctx);
+		assert.deepEqual(settings, { host: "pi@other", services: [APP, NGINX], hot: 75 });
+	});
+});
+
+it("puts an alarm in the Inbox, and keeps it with the Pi", async () => {
+	await as(owner, async (ref, ctx) => {
+		// The first sample is 45 °C, the second 51.7 °C.
+		await ref.configure!({ hot: 50 }, ctx);
+		const [alarm] = await until(ref.alarms!, ({ length }) => length > 0, within("the alarm", ctx));
+		assert.deepEqual([alarm!.kind, alarm!.detail, alarm!.cleared], ["hot", "51.7 °C", false]);
+		const inbox = await ctx.get(RequestInbox, {});
+		// Raised after the alarm is kept, and `count` is asked, not followed.
+		while ((await inbox.count({}, ctx)) === 0) await setTimeout(20);
+	});
+});
+
+it("restarts a watched service, passes on why one failed, and refuses any other", async () => {
+	await as(owner, async (ref, ctx) => {
+		await ref.restart!(APP, ctx);
+		assert.match(await ranOn(folder), /-- pi@raspi systemctl --user restart 'my-app'\n$/);
+		await assert.rejects(ref.restart!(NGINX, ctx), /a password is required/);
+		await refused(ref.restart!({ name: "sshd", user: false }, ctx), "invalid", "notWatched");
+	});
+});
+
+it("gives a Viewer the numbers without the log, and an Editor without the machine no say", async () => {
+	const vera = await person(t, { name: "Vera" }, context);
+	const role = async (rung: "viewer" | "editor") =>
+		(await thingsStore(t.host, context)).setRole(
+			{
+				workspace: root,
+				thing: pi,
+				party: { kind: "person", person: vera.person },
+				role: rung,
+				source: OWNER(),
+				by: OWNER(),
+			},
+			context,
+		);
+	await role("viewer");
+	await as(vera, async (ref, ctx) => {
+		await until(ref.now!, ({ status }) => status === "online", within("the status", ctx));
+		assert.deepEqual(
+			[ref.log, ref.readLog, ref.restart, ref.configure],
+			[undefined, undefined, undefined, undefined],
+		);
+	});
+	await role("editor");
+	await as(vera, async (ref, ctx) => {
+		await refused(ref.restart!(APP, ctx), "forbidden");
+		await refused(ref.configure!({ host: "elsewhere" }, ctx), "forbidden");
+	});
+	assert.equal(await ranOn(folder), "");
+});

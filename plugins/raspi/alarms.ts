@@ -1,0 +1,115 @@
+// Alarms: a pure step from what was known before and the newest look at the Pi to the alarms that turned on or went
+// away. The monitor runs it at each sample, at a drop, and every 30 s while the Pi is away.
+import type { Alarm, AlarmKind, Now, Service, Snapshot } from "./contract.ts";
+
+const KINDS: readonly AlarmKind[] = ["unreachable", "hot", "throttled", "power", "service"];
+const MINUTE = 60_000;
+/** SSH over Wi-Fi drops for seconds now and then; only this long without the Pi, with this machine awake, is an alarm. */
+export const UNREACHABLE = 10 * MINUTE;
+/** While the Pi is away looks come every 30 s; a longer gap means this machine slept, and the count starts again. */
+const ASLEEP = MINUTE;
+/** A kind fires at most once per this long, and again only after it cleared. */
+export const QUIET = 30 * MINUTE;
+/** Hot clears only this far under its limit, so a temperature on the limit doesn't flap. */
+const COOLER = 3;
+/** A 5 V supply below this is sagging. */
+export const SAG = 4.8;
+/** A restart from here this recent explains a service's alarm. */
+const PLANNED = 3 * MINUTE;
+
+export type Watch = {
+	readonly active: readonly AlarmKind[];
+	/** When each kind last fired. */
+	readonly fired: Partial<Record<AlarmKind, number>>;
+	/** Restarts per service at the last sample; `null` before the first. */
+	readonly restarts: Readonly<Record<string, number>> | null;
+	/** While away: since when this machine is awake without the Pi, and its last look. */
+	readonly away: { readonly since: number; readonly last: number } | null;
+};
+
+export type Look = Pick<Now, "status" | "down" | "error"> & {
+	readonly at: number;
+	/** The sample that came with this look; `null` for a drop or the timer. */
+	readonly snapshot: Snapshot | null;
+	readonly hot: number;
+	/** When someone last restarted a service from here. */
+	readonly restartedAt: number | null;
+};
+
+/** An alarm to record; `planned` when a restart from here explains it, so nobody needs telling. */
+export type Fired = Alarm & { readonly planned: boolean };
+
+export const WATCHING: Watch = { active: [], fired: {}, restarts: null, away: null };
+
+const keyOf = ({ name, user }: Pick<Service, "name" | "user">) => `${user ? "user" : "system"} ${name}`;
+
+function awayNow(watch: Watch, look: Look): Watch["away"] {
+	if (look.status !== "offline" || look.down === null) return null;
+	const { since, last } = watch.away ?? { since: look.down, last: look.down };
+	return { since: look.at - last > ASLEEP ? look.at : since, last: look.at };
+}
+
+/** What is wrong per kind, in words; `null` when it is fine, no entry when this look can't tell. */
+function found(watch: Watch, look: Look, away: Watch["away"]): Partial<Record<AlarmKind, string | null>> {
+	const wrong: Partial<Record<AlarmKind, string | null>> = {};
+	if (look.status === "online") wrong.unreachable = null;
+	else if (away !== null && look.at - away.since > UNREACHABLE) {
+		const minutes = Math.round((look.at - away.since) / MINUTE);
+		wrong.unreachable = `unreachable for ${minutes} min${look.error === null ? "" : ` (${look.error})`}`;
+	}
+	const sample = look.snapshot;
+	if (sample === null) return wrong;
+	const limit = watch.active.includes("hot") ? look.hot - COOLER : look.hot;
+	wrong.hot = sample.temperature !== null && sample.temperature >= limit ? `${sample.temperature} °C` : null;
+	const throttled = sample.throttled?.now ?? [];
+	const slowed = throttled.filter((name) => name !== "under-voltage");
+	wrong.throttled = slowed.length > 0 ? slowed.join(", ") : null;
+	const power = [
+		...(throttled.includes("under-voltage") ? ["under-voltage"] : []),
+		...(sample.voltage !== null && sample.voltage < SAG ? [`supply at ${sample.voltage} V`] : []),
+	];
+	wrong.power = power.length > 0 ? power.join(", ") : null;
+	const services = sample.services.flatMap((each) => {
+		const before = watch.restarts?.[keyOf(each)];
+		return [
+			...(before !== undefined && each.restarts > before ? [`${each.name} restarted by itself`] : []),
+			...(each.active === "active" ? [] : [`${each.name} is ${each.active}`]),
+		];
+	});
+	wrong.service = services.length > 0 ? services.join("; ") : null;
+	return wrong;
+}
+
+/**
+ * One step. The first sample only sets the baseline: what is already wrong then stays quiet until it clears and comes
+ * back (a server's restart repeats no alarm); unreachable needs none.
+ */
+export function evaluate(watch: Watch, look: Look): { watch: Watch; alarms: Fired[] } {
+	const baseline = look.snapshot !== null && watch.restarts === null;
+	const away = awayNow(watch, look);
+	const wrong = found(watch, look, away);
+	const active = new Set(watch.active);
+	const fired = { ...watch.fired };
+	const alarms: Fired[] = [];
+	const planned = (kind: AlarmKind) =>
+		kind === "service" && look.restartedAt !== null && look.at - look.restartedAt < PLANNED;
+	for (const kind of KINDS) {
+		const detail = wrong[kind];
+		if (detail === undefined || (detail !== null) === active.has(kind)) continue;
+		if (detail === null) {
+			active.delete(kind);
+			// Known from the baseline but never told: its end is no news either.
+			if (fired[kind] !== undefined) alarms.push({ at: look.at, kind, detail: "", cleared: true, planned: false });
+		} else if (baseline && kind !== "unreachable") active.add(kind);
+		else if (look.at - (fired[kind] ?? Number.NEGATIVE_INFINITY) >= QUIET) {
+			active.add(kind);
+			fired[kind] = look.at;
+			alarms.push({ at: look.at, kind, detail, cleared: false, planned: planned(kind) });
+		}
+	}
+	const restarts =
+		look.snapshot === null
+			? watch.restarts
+			: Object.fromEntries(look.snapshot.services.map((each) => [keyOf(each), each.restarts]));
+	return { watch: { active: [...active], fired, restarts, away }, alarms };
+}

@@ -1,0 +1,196 @@
+/* What a camera sees (camera-view.tsx). Elanor's tokens only. */
+.camera,
+.side,
+.sessions,
+.session,
+.words {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-small);
+	min-inline-size: 0;
+}
+
+.camera {
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.camera p {
+	margin: 0;
+}
+
+.columns {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr));
+	align-items: start;
+	gap: var(--semantic-dimension-space-gap-large);
+}
+
+.sessions {
+	gap: var(--semantic-dimension-space-gap-large);
+}
+
+.quiet {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.bad {
+	color: var(--semantic-color-text-negative);
+	overflow-wrap: anywhere;
+}
+
+.head {
+	display: flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-x-small);
+}
+
+.title {
+	margin: 0;
+	font: var(--semantic-typography-heading-app-6);
+}
+
+.facts {
+	display: grid;
+	gap: var(--semantic-dimension-space-gap-xx-small);
+	margin: var(--semantic-dimension-space-gap-x-small) 0;
+}
+
+.facts div {
+	display: grid;
+	grid-template-columns: 8rem minmax(0, 1fr);
+	overflow-wrap: anywhere;
+}
+
+.facts dd {
+	margin: 0;
+}
+
+.frame {
+	position: relative;
+	display: grid;
+	place-items: center;
+	aspect-ratio: 16 / 9;
+	overflow: hidden;
+	border: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
+	border-radius: var(--semantic-dimension-radius-small);
+	background: var(--semantic-color-background-surface);
+}
+
+.box,
+.labels li {
+	--tone: var(--semantic-color-border-information);
+}
+
+:is(.box, .labels li)[data-tone="1"] {
+	--tone: var(--semantic-color-border-positive);
+}
+
+:is(.box, .labels li)[data-tone="2"] {
+	--tone: var(--semantic-color-border-warning);
+}
+
+:is(.box, .labels li)[data-tone="3"] {
+	--tone: var(--semantic-color-border-negative);
+}
+
+:is(.box, .labels li)[data-tone="4"] {
+	--tone: var(--semantic-color-icon-primary);
+}
+
+.box {
+	position: absolute;
+	box-sizing: border-box;
+	border: var(--semantic-dimension-border-width-medium) solid var(--tone);
+	border-radius: var(--semantic-dimension-radius-small);
+	transition:
+		inset 0.4s linear,
+		width 0.4s linear,
+		height 0.4s linear;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.box {
+		transition: none;
+	}
+}
+
+.frame[data-stale] .box {
+	opacity: 0.5;
+}
+
+.label {
+	display: inline-block;
+	padding-inline: var(--semantic-dimension-space-padding-xx-small);
+	background: var(--semantic-color-background-canvas);
+	font: var(--semantic-typography-ui-tertiary);
+	white-space: nowrap;
+}
+
+.labels {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--semantic-dimension-space-gap-small);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.labels li {
+	padding-inline-start: var(--semantic-dimension-space-padding-x-small);
+	border-inline-start: var(--semantic-dimension-border-width-medium) solid var(--tone);
+}
+
+.session {
+	padding-block-end: var(--semantic-dimension-space-padding-medium);
+	border-block-end: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
+}
+
+.described {
+	display: grid;
+	grid-template-columns: 6rem minmax(0, 1fr);
+	gap: var(--semantic-dimension-space-gap-small);
+}
+
+.line {
+	display: flex;
+	justify-content: space-between;
+	gap: var(--semantic-dimension-space-gap-small);
+	overflow-wrap: anywhere;
+	-webkit-user-select: text;
+	user-select: text;
+}
+
+.said {
+	padding-inline-start: var(--semantic-dimension-space-padding-small);
+	border-inline-start: var(--semantic-dimension-border-width-medium) solid var(--semantic-color-border-primary);
+	font-style: italic;
+}
+
+.lag {
+	position: relative;
+	display: flex;
+	block-size: 0.5rem;
+	margin-block: var(--semantic-dimension-space-gap-x-small);
+	background: var(--semantic-color-background-fill-secondary);
+}
+
+.lag span {
+	background: var(--semantic-color-icon-secondary);
+}
+
+.lag [data-part="before"] {
+	opacity: 0.3;
+}
+
+.lag [data-part="first"] {
+	opacity: 0.6;
+}
+
+.lag i {
+	position: absolute;
+	inset-block: 0;
+	inline-size: 2px;
+	background: var(--semantic-color-icon-primary);
+}

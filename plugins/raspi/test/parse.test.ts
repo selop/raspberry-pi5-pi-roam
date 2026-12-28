@@ -1,0 +1,103 @@
+// What the probe prints, read into a sample; the log kept once and in order; the settings as typed; the script itself.
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { describe, it } from "node:test";
+import type { LogLine } from "../contract.ts";
+import { fieldsOf, settingsOf } from "../fields.ts";
+import { logLine, parseBlock, withLine } from "../parse.ts";
+import { probeScript } from "../probe.ts";
+import { FIRST, lines, SECOND } from "./sample.ts";
+
+describe("a sample", () => {
+	it("reads every value", () => {
+		const { snapshot } = parseBlock(FIRST);
+		assert.deepEqual(snapshot, {
+			at: 1797697239000,
+			host: "raspi",
+			model: "Raspberry Pi 5 Model B Rev 1.1",
+			uptime: 1339.58,
+			load: 1.37,
+			cpu: null,
+			memory: { total: 8256432 * 1024, used: (8256432 - 7269904) * 1024 },
+			temperature: 45,
+			throttled: { now: [], past: [] },
+			disk: { size: 62239682560, used: 18944454656 },
+			fan: 2489,
+			voltage: 5.08,
+			processes: [],
+			services: [
+				{ name: "my-app", user: true, active: "active", since: 1797696145000, restarts: 0 },
+				{ name: "nginx", user: false, active: "not-found", since: null, restarts: 0 },
+			],
+		});
+	});
+
+	it("measures CPU against the sample before, and keeps a process's name whole", () => {
+		const { snapshot } = parseBlock(SECOND, parseBlock(FIRST).cpu);
+		assert.equal(snapshot.cpu, 5.7);
+		assert.deepEqual(snapshot.processes[0], { pid: 812, cpu: 41.3, command: "my app (x)" });
+	});
+
+	it("reads throttling now and since boot, and null for what a Pi doesn't tell", () => {
+		const at = (over: Record<string, string>) => parseBlock({ at: 1, lines: lines(over) }).snapshot;
+		assert.deepEqual(at({ throttled: "throttled=0x50005" }).throttled, {
+			now: ["under-voltage", "throttled"],
+			past: ["under-voltage", "throttled"],
+		});
+		const old = at({ throttled: "", volt: "", fan: "", temp: "" });
+		assert.deepEqual([old.throttled, old.voltage, old.fan, old.temperature], [null, null, null, null]);
+	});
+});
+
+describe("the log", () => {
+	it("reads text and byte messages, under the user's unit", () => {
+		const line = logLine(
+			'{"__REALTIME_TIMESTAMP":"1797696324156302","__CURSOR":"a","_SYSTEMD_USER_UNIT":"my-app.service","_SYSTEMD_UNIT":"user@1000.service","MESSAGE":[103,195,164,104]}',
+		);
+		assert.deepEqual(line, { at: 1797696324156, unit: "my-app", text: "gäh", cursor: "a" });
+		assert.equal(logLine("-- No entries --"), undefined);
+	});
+
+	it("keeps a replayed line once, late ones in their place, and the newest at most", () => {
+		const line = (at: number): LogLine => ({ at, unit: "u", text: "", cursor: String(at) });
+		let log: readonly LogLine[] = [];
+		for (const at of [1, 3, 2, 3, 4]) log = withLine(log, line(at), 3);
+		assert.deepEqual(
+			log.map(({ at }) => at),
+			[2, 3, 4],
+		);
+	});
+});
+
+describe("the settings as typed", () => {
+	it("round-trip", () => {
+		const settings = {
+			host: "pi@raspi",
+			services: [
+				{ name: "a", user: true },
+				{ name: "b@1", user: false },
+			],
+			hot: 80,
+		};
+		assert.deepEqual(settingsOf(fieldsOf(settings)), { settings });
+	});
+
+	it("refuse a host ssh would read as an option, and a unit name with a quote", () => {
+		const fields = { host: "pi@raspi", user: "", system: "", hot: "75" };
+		for (const host of ["-oProxyCommand=x", "-l@host", "a b", "pi@-x", ""])
+			assert.ok("problem" in settingsOf({ ...fields, host }), host);
+		assert.ok("problem" in settingsOf({ ...fields, user: "a'b" }));
+	});
+});
+
+it("the probe is a script sh accepts, with and without services", () => {
+	for (const services of [
+		[],
+		[
+			{ name: "my-app", user: true },
+			{ name: "nginx", user: false },
+		],
+	])
+		execFileSync("sh", ["-n"], { input: probeScript(services) });
+	assert.doesNotMatch(probeScript([]), /journalctl/);
+});

@@ -1,0 +1,58 @@
+# Raspberry Pi monitor
+
+Watches any Raspberry Pi over SSH, with nothing installed on it: CPU, memory, temperature, throttling, power, fan, disk,
+busiest processes, systemd services and their log. Alarms for a hot, throttled, underpowered or unreachable Pi and for
+failing services land in the Inbox.
+
+![The monitor: a rising temperature raises an alarm](demo.webp)
+
+## Set it up
+
+1. Make sure the machine Pi runs on can sign in to the Raspberry Pi without a password: `ssh -o BatchMode=yes pi@raspberrypi.local true`.
+   Pi uses that user's own keys, agent and `~/.ssh/config`; it never asks for a password or trusts a new host key, so
+   connect once in a terminal first.
+2. **+ New** → **Raspberry Pi**, or ask the agent to make one.
+
+| Setting | |
+| --- | --- |
+| SSH host | `user@host`, or an alias from `~/.ssh/config` |
+| User services | units of `systemctl --user` to watch |
+| System services | units of `systemctl` to watch |
+| Alarm temperature | 75 °C unless you say otherwise |
+
+Make one for each Raspberry Pi.
+
+## How it reads the Pi
+
+One `ssh <host> sh -s` stays open while Pi runs, also with no page open. The script it sends prints a sample every 5 s
+from `/proc`, `/sys`, `systemctl` and `vcgencmd`, and follows the services' journal, so a log line shows within a
+second (records for programs, `[TAG] {json}`, stay out of the log). After a drop it connects again (2 s, doubling to a minute). What a model doesn't tell (the 5 V supply before
+the Pi 5, a fan) is left out. System services' logs need the SSH user in the `systemd-journal` or `adm` group.
+
+The last 30 minutes of numbers and 200 log lines are in memory: they start anew when Pi or this plugin restarts, or
+its settings change. Settings and the last 50 alarms are stored.
+
+## Alarms
+
+| Alarm | On | Off |
+| --- | --- | --- |
+| `unreachable` | away for more than 10 minutes with this machine awake | it answers |
+| `hot` | at the alarm temperature | 3° below it |
+| `throttled` | the firmware slows it down now | it stops |
+| `power` | under-voltage now, or the 5 V supply under 4.8 V | neither |
+| `service` | a watched service isn't active, or restarted by itself | all are active |
+
+An alarm goes to the Inbox of the place's Editors and Admins, to acknowledge; it leaves by itself after a day. Each kind
+comes at most once in 30 minutes. What is already wrong at the first sample is no alarm until it clears and comes back,
+so a restart of Pi repeats nothing. A service you restart from here is listed, but not put in the Inbox.
+
+## Who may do what
+
+*Read* (Viewer) sees the numbers and alarms. *Read the log* (Participant) is apart, since a log may hold anything.
+*Configure and restart services* (Editor) also needs Use of the machine Pi runs on (Work for an agent), because it uses
+that machine's SSH keys. Restarting a system service needs `sudo` without a password on the Raspberry Pi.
+
+## Agents' tools
+
+`selop__raspi__pi__make`, `__read`, `__log`, `__configure` and `__restart`; `api("selop__raspi__pi")` shows them in a
+script.

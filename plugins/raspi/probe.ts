@@ -1,0 +1,80 @@
+// The script a watched Pi runs under `sh -s`: nothing is installed there. Pure text, so a test can read it.
+import type { ServiceName } from "./contract.ts";
+
+/** Seconds between two samples. */
+export const EVERY_S = 5;
+
+/** `name` in single quotes for a shell (the contract's pattern allows none in it; this holds without it too). */
+export const quoted = (name: string) => `'${name.replaceAll("'", "'\\''")}'`;
+
+/** `journalctl`'s arguments for the services' lines, as `logLine` reads them. */
+const journalOf = (services: readonly ServiceName[]) =>
+	[
+		...services.map(({ name, user }) => `${user ? "--user-unit" : "--unit"} ${quoted(name)}`),
+		"-o json --output-fields=MESSAGE,_SYSTEMD_USER_UNIT,_SYSTEMD_UNIT -q --no-pager",
+	].join(" ");
+
+/** The command printing the services' newest `limit` lines that start with `prefix`. */
+export function historyCommand(services: readonly ServiceName[], prefix: string, limit: number): string {
+	const pattern = `^${prefix.replace(/[^A-Za-z0-9 ]/g, "\\$&")}`;
+	// journalctl answers 1 for no match, which is no failure.
+	return `journalctl ${journalOf(services)} -n ${limit} --case-sensitive=true -g ${quoted(pattern)} || [ $? -eq 1 ]`;
+}
+
+/**
+ * A sample every 5 s between `@@begin <epoch>` and `@@end`, one `key value` per line. Beside it `journalctl -f` prints
+ * each log line of the services as `log <json>` the moment it is written (the last 200 on connect). The braces make sh
+ * read the whole script before it runs. `proc <pid> <percent> <comm>`: the top 5 by CPU since the sample before, from
+ * the ticks in /proc/<pid>/stat, in percent of one core, as top shows it.
+ */
+export function probeScript(services: readonly ServiceName[]): string {
+	const journal =
+		services.length === 0 ? "" : `journalctl ${journalOf(services)} -n 200 -f 2>/dev/null | sed -u 's/^/log /' &`;
+	const shown = services.map(({ name, user }) => `  unit ${user ? "user" : "system"} ${quoted(name)}`).join("\n");
+	return `{
+exec </dev/null
+export LC_ALL=C
+ticks=$(mktemp)
+${journal}
+# sshd gives this shell a session of its own: kill 0 ends the log follower with it. Without a tty a dropped connection
+# brings no SIGHUP, so the shell dies of SIGPIPE at its next echo; the trap covers that too.
+trap 'trap - EXIT HUP INT TERM PIPE; rm -f "$ticks" "$ticks.new"; kill 0 2>/dev/null' EXIT HUP INT TERM PIPE
+unit() {
+  scope=; [ "$1" = user ] && scope=--user
+  props="-p LoadState -p ActiveState -p NRestarts -p ActiveEnterTimestamp"
+  # --timestamp=unix needs systemd 248; an older one tells the state without the time.
+  shown=$(systemctl $scope show "$2" $props --timestamp=unix 2>/dev/null) || shown=$(systemctl $scope show "$2" $props 2>/dev/null)
+  echo "unit $1 $2 $(echo "$shown" | tr '\\n' '\\t')"
+}
+hz=$(getconf CLK_TCK)
+then=
+while :; do
+  echo "@@begin $(date +%s)"
+  echo "host $(hostname)"
+  echo "model $(tr -d '\\0' 2>/dev/null </proc/device-tree/model)"
+  echo "uptime $(cat /proc/uptime)"
+  echo "load $(cat /proc/loadavg)"
+  echo "cpu $(head -1 /proc/stat)"
+  grep -E '^(MemTotal|MemAvailable):' /proc/meminfo
+  echo "temp $(cat /sys/class/thermal/thermal_zone0/temp 2>/dev/null)"
+  echo "throttled $(vcgencmd get_throttled 2>/dev/null)"
+  echo "disk $(df -B1 --output=target,size,used / | tail -1)"
+  echo "fan $(cat /sys/devices/platform/cooling_fan/hwmon/*/fan1_input 2>/dev/null | head -1)"
+  echo "volt $(vcgencmd pmic_read_adc EXT5V_V 2>/dev/null)"
+${shown}
+  now=$(cut -d' ' -f1 /proc/uptime)
+  cat /proc/[0-9]*/stat 2>/dev/null | awk '{ r = $0; sub(/.*\\) /, "", r); split(r, f, " "); o = index($0, "(")
+    print $1, f[12] + f[13], substr($0, o + 1, length($0) - length(r) - o - 2) }' > "$ticks.new"
+  if [ -n "$then" ]; then
+    awk -v span="$(echo "$now $then $hz" | awk '{ print ($1 - $2) * $3 }')" 'NR == FNR { p[$1] = $2; next }
+      ($1 in p) && $2 > p[$1] && span > 0 { n = $0; sub(/^[^ ]+ [^ ]+ /, "", n)
+        printf "proc %s %.1f %s\\n", $1, ($2 - p[$1]) * 100 / span, n }' "$ticks" "$ticks.new" | sort -k3 -nr | head -5
+  fi
+  mv "$ticks.new" "$ticks"
+  then=$now
+  echo "@@end"
+  sleep ${EVERY_S}
+done
+}
+`;
+}

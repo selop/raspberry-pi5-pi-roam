@@ -1,0 +1,105 @@
+/* A Pi's status (pi-view.tsx). Elanor's tokens only. */
+.pi,
+.sample {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-large);
+	min-inline-size: 0;
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.pi p,
+.numbers,
+.numbers dd,
+.list,
+.log {
+	margin: 0;
+	padding: 0;
+}
+
+.sample[data-stale] {
+	opacity: 0.5;
+}
+
+.status {
+	font: var(--semantic-typography-heading-app-6);
+}
+
+.status[data-status="offline"],
+.bad {
+	color: var(--semantic-color-text-negative);
+	overflow-wrap: anywhere;
+}
+
+.quiet {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.title {
+	margin: 0 0 var(--semantic-dimension-space-gap-x-small);
+	font: var(--semantic-typography-heading-app-6);
+}
+
+.numbers {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+	gap: var(--semantic-dimension-space-gap-small);
+}
+
+.number {
+	padding: var(--semantic-dimension-space-padding-small);
+	border: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
+	border-radius: var(--semantic-dimension-radius-small);
+	font-variant-numeric: tabular-nums;
+}
+
+.line {
+	display: block;
+	inline-size: 100%;
+	block-size: 1.25rem;
+	margin-block-start: var(--semantic-dimension-space-gap-x-small);
+}
+
+.line polyline {
+	fill: none;
+	stroke: var(--semantic-color-icon-secondary);
+	vector-effect: non-scaling-stroke;
+}
+
+.list,
+.log {
+	list-style: none;
+}
+
+.row {
+	display: flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+	padding-block: var(--semantic-dimension-space-padding-xx-small);
+	font-variant-numeric: tabular-nums;
+}
+
+.figure {
+	min-inline-size: 3rem;
+}
+
+.grow {
+	flex: 1;
+	min-inline-size: 0;
+	overflow-wrap: anywhere;
+}
+
+.log {
+	max-block-size: 24rem;
+	overflow-y: auto;
+	font: var(--semantic-typography-code-secondary);
+	overflow-wrap: anywhere;
+	-webkit-user-select: text;
+	user-select: text;
+}
+
+.log .quiet {
+	font: inherit;
+}

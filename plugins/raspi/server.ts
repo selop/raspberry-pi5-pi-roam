@@ -1,0 +1,94 @@
+// The Pi kind on the server: its settings and alarms from the store, what it looks like now from its monitor. Reading is
+// the ticks' to say; naming a host or restarting a service uses the server user's SSH keys, so each also needs what
+// that takes on This device (Use for a person, Work for an agent).
+import {
+	type Caller,
+	type Ctx,
+	defineFacet,
+	forbidden,
+	invalid,
+	type PiRoamPrincipal,
+	type Reference,
+	type WorkspaceId,
+} from "@earendil-works/pi-roam/v1";
+import { type MachineId, ThisDevice } from "@earendil-works/pi-roam/v1/environments";
+import { callerOf, OneThing, serveRequestTypes, Things, thingServer } from "@earendil-works/pi-roam/v1/server";
+import { checkMachine, machineAnswer } from "@earendil-works/pi-roam/v1/server/environments";
+import { AlarmRequest, HOT_DEFAULT, PiKind } from "./contract.ts";
+import { messages } from "./messages.ts";
+import { PiMonitor, serveMonitor } from "./monitor.ts";
+import { quoted } from "./probe.ts";
+import { runFor } from "./ssh.ts";
+import { PiStore, serveStore } from "./store.ts";
+
+export default defineFacet((host, self) => {
+	serveStore(host);
+	serveMonitor(host);
+	serveRequestTypes(self, [AlarmRequest]);
+	thingServer(host, PiKind, {
+		implement: ({ thing: pi, workspace, caller, self }) => {
+			const store = self.get(PiStore, {});
+			const monitor = self.get(PiMonitor, { pi });
+			const things = self.get(Things, {});
+			const row = self.liveQuery(store.pis.one, { pi }, { first: 1 });
+			const settings = () => row.value.rows[0]?.settings ?? null;
+			const alarms = () => row.value.rows[0]?.alarms ?? [];
+			return {
+				settings: () => self.derive([row], ([{ rows }]) => rows[0]?.settings ?? null),
+				alarms: () => self.derive([row], ([{ rows }]) => rows[0]?.alarms ?? []),
+				now: () => monitor.now,
+				history: () => monitor.history,
+				log: () => monitor.log,
+				status: async () => ({ settings: settings(), now: monitor.now.value, alarms: alarms() }),
+				readLog: async ({ limit }) => ({ lines: monitor.log.value.slice(-limit) }),
+				configure: async (change, ctx) => {
+					await mayConnect(things, workspace, caller, ctx);
+					const current = settings();
+					if (current === null) throw notConfigured();
+					await store.setSettings({ pi, settings: { ...current, ...change } }, ctx);
+					return null;
+				},
+				restart: async ({ name, user }, ctx) => {
+					await mayConnect(things, workspace, caller, ctx);
+					const current = settings();
+					if (current === null) throw notConfigured();
+					if (!current.services.some((each) => each.name === name && each.user === user))
+						throw invalid("args", `raspi: ${name} is not watched`, {
+							message: messages.message("notWatched", name),
+						});
+					await monitor.restarting(ctx);
+					// A system unit needs sudo without a password; without it sudo says so.
+					const command = user ? "systemctl --user restart" : "sudo -n systemctl restart";
+					await runFor(current.host, `${command} ${quoted(name)}`, ctx);
+					return null;
+				},
+			};
+		},
+		making: async ({ thing: pi, workspace, input, by }, ctx) => {
+			await mayConnect(await ctx.get(Things, {}), workspace, callerOf(by), ctx);
+			const { host, services = [], hot = HOT_DEFAULT } = input;
+			await (await ctx.get(PiStore, {})).add({ pi, workspace, settings: { host, services, hot } }, ctx);
+		},
+		deleted: async (pi, ctx) => {
+			await (await ctx.get(PiStore, {})).drop({ pi }, ctx);
+		},
+	});
+});
+
+/** Refuses a caller who may not use This device: `ssh` runs there with its user's keys. */
+async function mayConnect(
+	things: Reference<typeof Things>,
+	workspace: WorkspaceId,
+	caller: Caller,
+	ctx: Ctx<PiRoamPrincipal>,
+): Promise<void> {
+	if (caller.kind === "server") return;
+	const device = (await ctx.get(OneThing, { kind: ThisDevice.name })).thing.value;
+	if (device === "") throw forbidden("raspi: no machine", { message: messages.message("noMachine") });
+	// This device's one thing implements the machine interface.
+	checkMachine(device as MachineId, caller, await machineAnswer(things, workspace, device as MachineId, caller, ctx));
+}
+
+function notConfigured() {
+	return invalid("args", "raspi: no settings", { message: messages.message("notConfigured") });
+}

@@ -1,0 +1,61 @@
+// An `ssh` of the test's own, first on the PATH: it answers the probe with two samples and a log line and stays open
+// (or runs the program given as `live`), says no when its folder holds `down`, answers a command holding one of
+// `answers`' keys with its text, and writes down every other command it is given.
+import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { delimiter, join } from "node:path";
+import { FIRST, journalLine, SECOND } from "./sample.ts";
+
+export type Fake = {
+	/** Journal lines after the first sample's. */
+	readonly lines?: readonly string[];
+	/** What a command is answered with, by a text it holds. */
+	readonly answers?: Readonly<Record<string, string>>;
+	/** A Node program that stands in for the probe, printing what a Pi would as time goes by. */
+	readonly live?: string;
+};
+
+const block = ({ at, lines }: { at: number; lines: string[] }) => [`@@begin ${at}`, ...lines, "@@end"].join("\n");
+
+/** Puts the fake first on this process's PATH; its folder. */
+export async function fakeSsh({ lines = [], answers = {}, live }: Fake = {}): Promise<string> {
+	const folder = await mkdtemp(join(tmpdir(), "selop-raspi-"));
+	const log = [journalLine(1797697240000, "hello from the Pi"), ...lines].map((line) => `log ${line}\n`).join("");
+	await writeFile(join(folder, "stream"), `${block(FIRST)}\n${log}${block(SECOND)}\n`);
+	const cases = await Promise.all(
+		Object.entries(answers).map(async ([part, answer], at) => {
+			await writeFile(join(folder, `answer-${at}`), answer);
+			return `*'${part}'*) cat "$here/answer-${at}"; exit;;`;
+		}),
+	);
+	const stream = live === undefined ? 'cat "$here/stream"; exec sleep 600' : `exec '${process.execPath}' '${live}'`;
+	const script = `#!/bin/sh
+here='${folder}'
+if [ -e "$here/down" ]; then echo 'ssh: connect to host pi port 22: No route to host' >&2; exit 255; fi
+for last; do :; done
+if [ "$last" = 'sh -s' ]; then ${stream}; fi
+case "$last" in ${cases.join(" ")} *) ;; esac
+echo "$*" >> "$here/ran"
+case "$last" in *nginx*) echo 'sudo: a password is required' >&2; exit 1;; esac
+`;
+	await writeFile(join(folder, "ssh"), script);
+	await chmod(join(folder, "ssh"), 0o755);
+	process.env.PATH = `${folder}${delimiter}${process.env.PATH}`;
+	return folder;
+}
+
+export async function ranOn(folder: string): Promise<string> {
+	return readFile(join(folder, "ran"), "utf8").catch(() => "");
+}
+
+export async function takeDown(folder: string): Promise<void> {
+	await writeFile(join(folder, "down"), "");
+}
+
+export async function removeFake(folder: string): Promise<void> {
+	process.env.PATH = process.env
+		.PATH!.split(delimiter)
+		.filter((each) => each !== folder)
+		.join(delimiter);
+	await rm(folder, { recursive: true, force: true });
+}

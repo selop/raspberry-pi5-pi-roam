@@ -1,0 +1,12 @@
+[Unit]
+Description=Camera program (raspberry-pi5-pi-roam)
+
+[Service]
+# Its options, written by install.sh.
+EnvironmentFile=%h/pi5-camera/camera.env
+ExecStart=/usr/bin/python3 %h/pi5-camera/camera.py $CAMERA_OPTIONS
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target

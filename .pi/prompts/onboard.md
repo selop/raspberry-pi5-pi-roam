@@ -1,0 +1,83 @@
+---
+description: Finds out what your Raspberry Pi has and turns on the plugins that fit it.
+argument-hint: "[pi@raspberrypi.local]"
+---
+Set me up with this repository's plugins for my Raspberry Pi. Its SSH host: ${1:-not given yet, ask me}.
+
+Work through the steps in order. Until I say yes in step 3, change nothing, neither here nor on the Raspberry Pi. Say what
+you found in plain words, and never claim a part works that you didn't see working.
+
+## 1. Reach it
+
+If you don't have the SSH host, ask me for it and wait. Then, from the repository's folder on This device:
+
+    ssh -o BatchMode=yes -o ConnectTimeout=10 HOST true
+
+If that fails, tell me what to do about ssh's own words, and stop until I have done it: a new host key (connect once in a
+terminal and compare the fingerprint), a refused key (`ssh-copy-id HOST`), or no answer (is it on, is the name right?).
+Never ask me for a password, and never turn off host key checking.
+
+## 2. See what it has
+
+    ssh -o BatchMode=yes HOST sh -s < starter/detect.sh
+
+It only reads. It prints one `key value` a line and ends with `detected yes`; a key that is missing wasn't found. Tell me
+in a short table what is there: board, Hailo, camera, microphone, speaker, screen, and my own services.
+
+The Hailo's way to a working chip is `hailo_link`, `hailo_driver`, `hailo_device`, `hailo_chip`. If I have `hailort` or say I
+have the HAT, but a step is missing, name the first one missing:
+
+| First one missing | What to tell me |
+| --- | --- |
+| `hailo_link` | The chip isn't on the PCIe bus. Shut down, unplug, check the HAT's seat and that its ribbon cable is locked at both ends. |
+| `hailo_driver` | The driver isn't loaded. AI HAT+ 2 (Hailo-10H): `sudo apt install hailo-h10-all`; AI HAT+ (Hailo-8, 8L): `sudo apt install hailo-all`; then restart. Look at the current Raspberry Pi AI documentation first: package names change. |
+| `hailo_device` | The driver made no device: look for hailo in `dmesg`. |
+| `hailo_chip` | Something in `hailo_user` holds the chip, or HailoRT doesn't fit the firmware. |
+
+Let me fix the hardware or install packages myself. The rest can go on without the chip.
+
+## 3. Propose, and ask once
+
+| Plugin | Turn it on when |
+| --- | --- |
+| `selop.raspi`, Raspberry Pi monitor | always: it is what reaches the Raspberry Pi |
+| `selop.hailo-vision`, Hailo vision | there is any `hailo_…` or `hailort` line, or a `camera` |
+
+Nothing here uses a microphone, a speaker or a screen yet: say so if I have them, and don't invent a plugin.
+
+Suggest the services to watch: from `user_service` and `system_service`, those that are mine and `active` or `failed`.
+Leave system services out of the log's promise when there is no `system_logs`.
+
+Offer the starter camera program (`starter/README.md`) by this table:
+
+| The Raspberry Pi has | Offer |
+| --- | --- |
+| `hailo_chip HAILO10H`, `hailo_python`, `camera`, `picamera2` and a `model_file` for h10, and no `hailo_user` or `camera_user` | `starter/install.sh HOST`, with `--vlm FILE` if a `model_file` is a vision model |
+| a `hailo_user` or `camera_user` | not the program: only one program can hold the camera or the chip. My own program can print the records itself (`plugins/hailo-vision/README.md`, "The format") |
+| anything less | `starter/install.sh HOST --pretend`: made-up things, to see the plugins work now |
+
+Then show me the whole plan in a few lines (plugins, services, camera program) and ask me for one yes. The camera program is
+the only part that puts something on the Raspberry Pi: say so, and let me leave it out.
+
+## 4. Turn it on
+
+In scripts (`codemode`), with `api("pi__control__plugins")` for the exact calls:
+
+1. `pi__control__plugins__sources`: if this repository is no source yet, `pi__control__plugins__install({ source })` with this
+   folder's full path. Both plugins come turned off.
+2. `pi__control__plugins__switch({ plugins, on: true })` with the plugins of the plan, in one call.
+3. The plugins' tools come with your next step. Unless there is one for this host already
+   (`pi__things__workspace__things`), make the monitor with `selop__raspi__pi__make({ name, host, services })`, in this project
+   if you may, else in this session. `services` are `{ name, user }`, `user: true` for a `user_service`.
+4. If the plan has it, run `starter/install.sh` and add `{ name: "pi5-camera", user: true }` to the services
+   (`selop__raspi__pi__configure` takes the whole list).
+5. If the plan has Hailo vision, `selop__hailo_vision__camera__make({ name, pi })`.
+
+If you may not use the plugin tools, tell me to do 1 and 2 on the Plugins page, and go on once I have.
+
+## 5. Check, and show me
+
+Read the monitor (`selop__raspi__pi__read`) until `now.status` is `online`, and with Hailo vision ask the chip
+(`selop__hailo_vision__camera__chip`) and read what was seen. Open both for me with `pi__things__workspace__open`. Then
+tell me in a few lines what is on, what is made up (`--pretend`), what isn't working and the one thing to do next, and how
+to undo it: the Plugins page, and `starter/install.sh HOST --remove`.
