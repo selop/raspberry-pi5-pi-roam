@@ -249,8 +249,10 @@ export function newestOf(records: readonly SeesRecord[]): Sight["newest"] {
 
 /** Whether the program found something since it last started: an older run's results say nothing about now. */
 export function foundInThisRun(records: readonly SeesRecord[]): boolean {
-	const started = records.findLast(({ kind }) => kind === "start")?.t ?? Number.NEGATIVE_INFINITY;
-	return (newestOf(records)?.t ?? Number.NEGATIVE_INFINITY) >= started && records.at(-1)?.kind !== "end";
+	const newest = newestOf(records);
+	if (newest === null || records.at(-1)!.kind === "end") return false;
+	const started = records.findLast(({ kind }) => kind === "start");
+	return started === undefined || newest.t >= started.t;
 }
 
 /**
