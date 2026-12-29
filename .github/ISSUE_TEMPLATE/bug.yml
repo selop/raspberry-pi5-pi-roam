@@ -1,0 +1,51 @@
+name: Something doesn't work
+description: A plugin, the onboarding or the starter camera program
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: dropdown
+    id: part
+    attributes:
+      label: Which part?
+      multiple: true
+      options:
+        - Onboarding
+        - Raspberry Pi monitor
+        - Object detection
+        - Pose estimation
+        - Instance segmentation
+        - Depth estimation
+        - Ask the camera
+        - Speech Pipeline
+        - Hardware on the start screen
+        - Circuit board look
+        - Starter camera program
+        - Starter voice assistant or its face
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Pi Roam's (`pi-roam status`), and this repository's tag or commit
+    validations:
+      required: true
+  - type: textarea
+    id: detected
+    attributes:
+      label: What the Raspberry Pi has
+      description: |
+        From a clone: `ssh pi@raspberrypi.local sh -s < starter/detect.sh`. It only reads.
+        **This page is public.** The output names your own services and the programs using the camera or chip, with their options: take out what is private.
+      render: text
+  - type: textarea
+    id: log
+    attributes:
+      label: Log or error
+      description: Take out host names, addresses, and anything your camera saw or your assistant heard.
+      render: text

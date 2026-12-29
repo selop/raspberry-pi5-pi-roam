@@ -1,22 +1,23 @@
 # Raspberry Pi 5 + AI HAT+ 2 + Pi Roam
 
+[![CI](https://github.com/selop/raspberry-pi5-pi-roam/actions/workflows/ci.yml/badge.svg)](https://github.com/selop/raspberry-pi5-pi-roam/actions/workflows/ci.yml)
+
 [![A Raspberry Pi 5, its AI HAT+ 2, camera, microphone, touch display, cooler and power supply on Pi Roam's start screen, taken apart, each with a label](plugins/workbench/demo.webp)](plugins/workbench/README.md)
 
 **On the board:** [Raspberry Pi 5](plugins/raspi/README.md), how it is doing · [AI HAT+ 2](#the-plugins), four use cases on its
 chip · [Camera Module 3](plugins/hailo-detection/README.md), what it sees · [USB microphone](plugins/speech/README.md), what it
 hears
 
-A starter pack for building things on a Raspberry Pi 5 with an AI HAT+ 2 (the Hailo-10H chip), with
-[Pi Roam](https://pi.dev) beside you: a prompt that finds out what you have and sets it up, a small camera program and a
-small voice assistant to build on, and plugins that show how the board is doing and what the chip sees.
+A starter pack for building things on a Raspberry Pi 5 with an AI HAT+ 2 (the Hailo-10H chip): a prompt that finds out what you
+have and sets it up, a small camera program and a small voice assistant to build on, and plugins that show how the board is
+doing and what the chip sees.
 
-| Object detection | Pose estimation |
-| --- | --- |
-| ![A dog and a couch in labelled boxes](plugins/hailo-detection/demo.webp) | ![Someone waving, as a stick figure](plugins/hailo-pose/demo.webp) |
-| **Instance segmentation** | **Depth estimation** |
-| ![The outlines of a dog and a couch](plugins/hailo-segmentation/demo.webp) | ![A depth map: the brighter, the nearer](plugins/hailo-depth/demo.webp) |
+It runs in [Pi Roam](https://pi.dev/roam), an open source workspace you share with AI agents, on your own computer. Pi Roam isn't a
+Raspberry Pi product, and reaches yours over SSH.
 
 ## Start here
+
+You need [Pi Roam](https://pi.dev/roam) 1.12 or newer, and a Raspberry Pi your computer can sign in to over SSH with a key.
 
 In a new Pi Roam session, send:
 
@@ -30,6 +31,9 @@ you what it found and what is wrong, and proposes what fits. After your yes it t
 Raspberry Pi 5 with a HAT or a camera, the picture above is then your way in, under the raspberry in the title bar. No
 HAT yet, or it isn't recognised? It says which step fails, and sets the rest up with a made-up camera.
 
+**No HAT or camera yet?** In a clone, `starter/install.sh pi@raspberrypi.local --pretend` sends made-up things through the real
+plugins, and `python3 starter/camera.py --pretend` prints them on your own computer, with no Raspberry Pi at all.
+
 | You have | You get |
 | --- | --- |
 | a Raspberry Pi (a 5 tells the most) | [Raspberry Pi monitor](plugins/raspi/README.md) |
@@ -41,6 +45,20 @@ HAT yet, or it isn't recognised? It says which step fails, and sets the rest up 
 The plugins put nothing on the Raspberry Pi. The camera program is two Python files and a user service, and
 `starter/install.sh HOST --remove` takes it off again; the assistant is a folder with its models and a user service, and
 `starter/install-assistant.sh HOST --remove` takes that off.
+
+## What it was tried on
+
+A Raspberry Pi 5 with an AI HAT+ 2 (Hailo-10H, HailoRT 5.5) and a Camera Module 3. The monitor watches any Raspberry Pi, and leaves out
+what a model doesn't tell. The camera program has options for a Hailo-8 or 8L (the first AI HAT+), but nobody has tried them yet:
+[tell us](https://github.com/selop/raspberry-pi5-pi-roam/issues) how it went.
+
+## What leaves the Raspberry Pi
+
+- **Never** the camera's own picture, nor any sound.
+- **To your Pi Roam**, over SSH with your own keys: numbers, the logs of the services you choose, what was found and where, a vision
+  model's words about a frame, a preview of 32 × 18 pixels (`--no-preview` keeps it back), and the words said to and by a voice
+  assistant. Whoever may open these there can read them, and so can the agents that work with them, whose model may be a cloud one.
+- **To Claude**, only if you install the assistant with `--brain cloud`: what you say to it, as text.
 
 ## The plugins
 
@@ -59,6 +77,12 @@ each step took, and whether the chip works, step by step from the HAT to HailoRT
 | [`selop.hailo-pose`](plugins/hailo-pose/README.md) | how people stand and move, as stick figures |
 | [`selop.hailo-segmentation`](plugins/hailo-segmentation/README.md) | the outline of each thing |
 | [`selop.hailo-depth`](plugins/hailo-depth/README.md) | how far everything is |
+
+| Object detection | Pose estimation |
+| --- | --- |
+| ![A dog and a couch in labelled boxes](plugins/hailo-detection/demo.webp) | ![Someone waving, as a stick figure](plugins/hailo-pose/demo.webp) |
+| **Instance segmentation** | **Depth estimation** |
+| ![The outlines of a dog and a couch](plugins/hailo-segmentation/demo.webp) | ![A depth map: the brighter, the nearer](plugins/hailo-depth/demo.webp) |
 
 **Ask the camera** (`selop.hailo-ask`): type a question, and a vision model on the AI HAT+ 2 answers from what the camera sees that
 moment. Your agents can ask too. [More](plugins/hailo-ask/README.md).
@@ -85,7 +109,7 @@ want, then **+ New** → **Raspberry Pi**, and **+ New** → **Object detection*
 
 ## Develop
 
-Needs Node 26.15.1 or newer, Python 3, Chrome or Chromium for `test:page` and `demo`, and libwebp's `img2webp` for `demo`.
+Needs Node 26.15.1 or newer (`.nvmrc`), Python 3, Chrome or Chromium for `test:page` and `demo`, and libwebp's `img2webp` for `demo`.
 
 ```sh
 npm install --ignore-scripts
@@ -100,3 +124,12 @@ npm run demo            # records every plugin's demo.webp; npm run demo -- rasp
 To run your checkout, add its folder as the plugin source, and press **Apply** after an edit. The tests and demos need no
 Raspberry Pi: a made-up one answers in the place of `ssh`. [`AGENTS.md`](AGENTS.md) says what a new plugin needs; its server
 code reaches a watched Raspberry Pi through `PiLink` (`plugins/raspi/contract.server.ts`).
+
+Pull requests: [`CONTRIBUTING.md`](CONTRIBUTING.md). Security: [`SECURITY.md`](SECURITY.md).
+
+## License
+
+[MIT](LICENSE), but for the red panda in `starter/face.webp`, which is not under it. What the installers download has
+[licences of its own](starter/README.md#the-voice-assistant).
+
+Raspberry Pi is a trademark of Raspberry Pi Ltd, and Hailo of Hailo Technologies Ltd. This project is not made or endorsed by either.
