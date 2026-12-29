@@ -1,0 +1,118 @@
+/* The sign of a working agent (Pi Roam's `WorkingMark`): a light runs along a trace into a via, which lights up. At rest
+ * the same trace and via, grey and hollow, in the same room, so starting and stopping moves nothing.
+ *
+ * Drawn on the built-in mark's own span, not by a component of ours: the transcript's running line uses the built-in one
+ * without its token, so only a stylesheet reaches every mark. That span is empty and hidden from screen readers; the
+ * words beside it say the state. A resting one has no hook of its own, only the subagents' summary around it.
+ *
+ * `:root` four times: the built-in's dark picture is set by a selector of four. */
+
+:root {
+	--board-pulse-trace: light-dark(var(--board-gold), oklch(66% 0.1 85));
+	--board-pulse-light: light-dark(oklch(48% 0.12 64), oklch(94% 0.11 95));
+	/* One step of the shape's grid (pulse.ts): the built-in mark's size over 16. */
+	--board-pulse-step: calc(var(--semantic-dimension-size-x-small) / 16);
+}
+
+:root:root:root:root
+	:is(
+		span[aria-hidden="true"][data-working]:empty,
+		[data-subagents-summary-state="resting"] span[aria-hidden="true"]:empty
+	) {
+	position: relative;
+	background: none;
+	opacity: 1;
+	animation: none;
+}
+
+:root:root:root:root
+	:is(
+		span[aria-hidden="true"][data-working]:empty,
+		[data-subagents-summary-state="resting"] span[aria-hidden="true"]:empty
+	)::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	background: var(--semantic-color-icon-secondary);
+	/* No shape yet: nothing, not a square. */
+	mask: var(--board-pulse-shape, linear-gradient(transparent, transparent)) center / 100% 100% no-repeat;
+}
+
+:root:root:root:root span[aria-hidden="true"][data-working]:empty::before {
+	background: var(--board-pulse-trace);
+}
+
+/* The light: wider than its trace, a glow around it, both swelling over the via as it arrives.
+ * Its box is whole pixels from the trace, else a browser draws it beside the line. */
+:root:root:root:root span[aria-hidden="true"][data-working]:empty::after {
+	content: "";
+	position: absolute;
+	inset-block-start: calc(var(--board-pulse-step) * -4);
+	inset-inline-start: calc(var(--board-pulse-step) * -4);
+	inline-size: calc(var(--board-pulse-step) * 8);
+	block-size: calc(var(--board-pulse-step) * 8);
+	background: radial-gradient(
+		closest-side,
+		var(--board-pulse-light) 44%,
+		color-mix(in oklab, var(--board-pulse-light) 38%, transparent) 50%,
+		transparent
+	);
+	animation: board-pulse 1600ms linear infinite;
+}
+
+@keyframes board-pulse {
+	0% {
+		opacity: 0;
+		transform: translate(calc(var(--board-pulse-step) * 1.25), calc(var(--board-pulse-step) * 12));
+	}
+	8% {
+		opacity: 1;
+	}
+	13% {
+		transform: translate(calc(var(--board-pulse-step) * 4.2), calc(var(--board-pulse-step) * 12));
+	}
+	21% {
+		transform: translate(calc(var(--board-pulse-step) * 5.87), calc(var(--board-pulse-step) * 11.68));
+	}
+	28% {
+		transform: translate(calc(var(--board-pulse-step) * 7.27), calc(var(--board-pulse-step) * 10.73));
+	}
+	56% {
+		transform: translate(calc(var(--board-pulse-step) * 12), calc(var(--board-pulse-step) * 6));
+	}
+	64%,
+	76% {
+		opacity: 1;
+		transform: translate(calc(var(--board-pulse-step) * 12), calc(var(--board-pulse-step) * 6)) scale(1.4);
+	}
+	94%,
+	100% {
+		opacity: 0;
+		transform: translate(calc(var(--board-pulse-step) * 12), calc(var(--board-pulse-step) * 6)) scale(1.4);
+	}
+}
+
+/* Still: the via lit. It is filled where a resting one is hollow, so not its colour alone says it works. */
+@media (prefers-reduced-motion: reduce) {
+	:root:root:root:root span[aria-hidden="true"][data-working]:empty::after {
+		animation: none;
+		transform: translate(calc(var(--board-pulse-step) * 12), calc(var(--board-pulse-step) * 6)) scale(1.4);
+	}
+}
+
+/* The system's colours: the light in its highlight, at rest the via's hollow alone. */
+@media (forced-colors: active) {
+	:root {
+		--board-pulse-trace: CanvasText;
+		--board-pulse-light: Highlight;
+	}
+
+	:root:root:root:root
+		:is(
+			span[aria-hidden="true"][data-working]:empty,
+			[data-subagents-summary-state="resting"] span[aria-hidden="true"]:empty
+		) {
+		--semantic-color-icon-secondary: CanvasText;
+		forced-color-adjust: none;
+	}
+}

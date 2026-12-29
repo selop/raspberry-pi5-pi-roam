@@ -12,12 +12,17 @@ Gives Pi's pages the look of a Raspberry Pi 5, in light and dark.
   run under the list of sessions, never behind its words.
 - **Raspberry**: Send, once there is something to send. Red stays for what went wrong.
 
+- **A pulse for work**: while an agent works, a light runs along a short gold trace into a via, which lights up as it
+  arrives; at rest the same trace is grey and still.
+
+Where motion is unwanted all of it stands still, its states still told apart, and with forced colours too.
+
 Turn the plugin on or off on the Plugins page: it changes the look for everyone on this Pi, and turning it off brings Pi's own
 back. It stores nothing and adds no tools.
 
 ## Change it
 
-`board.css` has the colours and corners at its top, `traces.ts` draws the sidebar's picture. `npm run look -- /tmp/look`
+`board.css` has the colours and corners at its top, `traces.ts` draws the sidebar's picture, and `pulse.css` the working sign. `npm run look -- /tmp/look`
 takes pictures of the main screens in both themes, on a desktop and a phone; `npm run look -- /tmp/look off` without the plugin,
 to compare. Pi's own parts are found by their `data-` attributes: where an update of Pi renames one, that part looks as Pi
 draws it until the selector follows.
