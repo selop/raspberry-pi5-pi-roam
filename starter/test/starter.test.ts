@@ -50,9 +50,9 @@ it("the voice assistant prints records the pipeline draws", () => {
 });
 
 it("has scripts sh accepts, and an installer that refuses what it can't pass on", () => {
-	for (const script of ["detect.sh", "install.sh", "install-assistant.sh"])
+	for (const script of ["detect.sh", "install.sh", "install-assistant.sh", "install-face.sh"])
 		execFileSync("sh", ["-n", `${ROOT}/starter/${script}`]);
-	for (const script of ["install.sh", "install-assistant.sh"]) {
+	for (const script of ["install.sh", "install-assistant.sh", "install-face.sh"]) {
 		const install = (...args: string[]) => spawnSync("sh", [`${ROOT}/starter/${script}`, ...args]).status;
 		assert.deepEqual([install(), install("-oProxyCommand=x"), install("pi@pi", "--llm", "$(x)")], [2, 2, 2], script);
 	}

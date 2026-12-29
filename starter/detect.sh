@@ -47,7 +47,7 @@ for screen in /sys/class/drm/card*-*/status; do
 done
 
 # This repository's own programs, if they are there already: how they are, and their options.
-for program in camera assistant; do
+for program in camera assistant face; do
   options=$HOME/pi5-$program/$program.env
   [ -f "$options" ] && say "starter_$program" "$(systemctl --user is-active "pi5-$program" 2>/dev/null) $(sed -n 's/^[A-Z]*_OPTIONS=//p' "$options")"
 done

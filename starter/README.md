@@ -24,6 +24,7 @@ Hailo-10H with HailoRT 5.5.
 | `install.sh` | puts it on the Raspberry Pi as the user service `pi5-camera`, or takes it off |
 | `pi5-camera.service` | that service |
 | `assistant.py`, `install-assistant.sh`, `pi5-assistant.service` | the same for [the voice assistant](#the-voice-assistant) |
+| `face.py`, `install-face.sh`, `pi5-face.service` | and for [its face](#its-face) |
 
 ## Try it without hardware
 
@@ -100,3 +101,24 @@ Then add `pi5-assistant` to the monitor's user services.
 - **Make it yours**: `answer()` gets the words and gives the sentences to say. Switch a light, ask the camera, call another model.
 
 It has no wake word: that takes a model trained on yours.
+
+### Its face
+
+`face.py` fills a touch display with two eyes and a mouth: awake, listening, thinking, speaking, in trouble, and asleep while the assistant
+is off, loads its models, or a use case has the chip. The mouth moves with the sound.
+
+![The face listening, thinking, speaking and asleep](face.webp)
+
+```sh
+starter/install-face.sh pi@raspberrypi.local                # --language de for German
+starter/install-face.sh pi@raspberrypi.local --pretend      # everything it can show, without an assistant
+starter/install-face.sh pi@raspberrypi.local --remove
+```
+
+- **Tap it** to talk, tap again to stop. Whoever stands before it opens the microphone: that is what it is for.
+- **Hold a finger on it for three seconds** to close it, for the desktop below. It is back after the next start, or with
+  `systemctl --user start pi5-face`.
+- It needs Raspberry Pi OS with desktop, signed in by itself, and nothing else: GTK comes with it. It is drawn for 800 × 480 and fits any screen.
+- **Make it yours**: the colours are at the top of `face.py`, `POSES` is how it stands in each state, `draw` the drawing;
+  `face.py --pictures FOLDER` shows them without a screen. A program of your own hears the same records on its own socket,
+  `/run/user/<uid>/pi5-face.sock`: one JSON object a datagram, as in [the records](../docs/speech-records.md).

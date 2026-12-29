@@ -83,11 +83,29 @@ def log(line: str) -> None:
     print(line, file=sys.stderr, flush=True)
 
 
+class Watcher:
+    """Whoever shows on the Raspberry Pi itself what happens, such as `face.py`: each record goes to its socket, if there is one."""
+
+    def __init__(self):
+        self.path = os.environ.get("PI5_FACE_SOCKET") or f"/run/user/{os.getuid()}/pi5-face.sock"
+        self.socket = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+        self.socket.setblocking(False)
+
+    def tell(self, record: str) -> None:
+        with contextlib.suppress(OSError):      # nobody there, or it can't keep up: the turn goes on
+            self.socket.sendto(record.encode(), self.path)
+
+
+WATCHER = Watcher()
+
+
 def talks(kind: str, at: float | None = None, **fields) -> None:
     """One record; `at` is the time.monotonic() it happened, now when left out. A field that is None is left out."""
     ago = 0 if at is None else time.monotonic() - at
     record = {"kind": kind, "t": round((time.time() - ago) * 1000), **{k: v for k, v in fields.items() if v is not None}}
-    log("[TALKS] " + json.dumps(record, ensure_ascii=False, separators=(",", ":")))
+    said = json.dumps(record, ensure_ascii=False, separators=(",", ":"))
+    log("[TALKS] " + said)
+    WATCHER.tell(said)
 
 
 def ready() -> None:

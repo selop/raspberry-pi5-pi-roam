@@ -23,7 +23,7 @@ Never ask me for a password, and never turn off host key checking.
 
 It only reads. It prints one `key value` a line and ends with `detected yes`; a key that is missing wasn't found. Tell me
 in a short table what is there: board, Hailo, camera, microphone, where sound goes (`sound_output`: a `speaker` alone may be an HDMI
-port with nothing on it), screen, what of this repository is installed already (`starter_camera`, `starter_assistant`), and my own services.
+port with nothing on it), screen, what of this repository is installed already (`starter_camera`, `starter_assistant`, `starter_face`), and my own services.
 
 The Hailo's way to a working chip is `hailo_link`, `hailo_driver`, `hailo_device`, `hailo_chip`. If I have `hailort` or say I
 have the HAT, but a step is missing, name the first one missing:
@@ -54,7 +54,7 @@ Let me fix the hardware or install packages myself. The rest can go on without t
 The first four `selop.hailo-…` are use cases, one plugin each. Suggest object detection to start with, name the other three in a line each, and let me
 pick any mix: they can share the chip, each more makes every one slower.
 
-Nothing here uses a screen: say so if I have one, and don't invent a plugin.
+The only thing here for a screen is the assistant's face, below: no plugin.
 
 Suggest the services to watch: from `user_service` and `system_service`, those that are mine and `active` or `failed`.
 Leave system services out of the log's promise when there is no `system_logs`.
@@ -90,11 +90,15 @@ Offer the starter voice assistant (I press **Talk** in Pi, ask, and it answers a
 The camera program and an assistant that thinks on the chip can both be installed, but only one at a time runs. Say so, and ask which
 one is to run at the end; turning a use case on later stops the assistant after asking, and turning the last one off brings it back.
 
+With an assistant of the starter's in the plan or there already, and a `display` whose desktop runs, offer its face too:
+`starter/install-face.sh HOST` (`--language de` for German). It fills the screen, shows whether the assistant listens, thinks or speaks, and
+is tapped to talk; it uses no chip. A `starter_face` is there already: keep it.
+
 A service of mine that is stopped now but starts with the Raspberry Pi may want the camera or the chip too: ask me, before the program
 and it meet at the next start.
 
-Then show me the whole plan in a few lines (plugins, services, camera program, voice assistant) and ask me for one yes. These two programs are
-the only parts that put something on the Raspberry Pi: say so, and let me leave either out.
+Then show me the whole plan in a few lines (plugins, services, camera program, voice assistant) and ask me for one yes. These programs are
+the only parts that put something on the Raspberry Pi: say so, and let me leave any out.
 
 ## 4. Turn it on
 
@@ -112,7 +116,7 @@ In scripts (`codemode`), with `api("pi__control__plugins")` for the exact calls:
    `{ name: "pi5-assistant", user: true }`; its first run downloads for some minutes, so give the command time. With both on the chip, one
    after the other: camera program first, see that it works (step 5), `ssh HOST systemctl --user disable --now pi5-camera`, then the
    assistant. Is the camera program to run at the end, do it the other way round, with `pi5-assistant`. What is installed already and is to
-   stay isn't installed again.
+   stay isn't installed again. The face comes last; it isn't among the watched services, since closing it by hand is no fault.
 5. For each use case I picked, no other, make its camera, named after the use case: `selop__hailo_detection__camera__make({ name: "Object detection", pi })`,
    and in the same way `selop__hailo_pose__camera`, `selop__hailo_segmentation__camera` and `selop__hailo_depth__camera`; with `selop.hailo-ask`, `selop__hailo_ask__camera__make({ name: "Ask the camera", pi })`.
 6. With `selop.speech`, make its pipeline: `selop__speech__pipeline__make({ name: "Speech Pipeline", pi })`. The assistant's service
@@ -127,7 +131,7 @@ seen (`…__camera__read`); ask one of them for the chip (`…__camera__chip`). 
 last results: say so. The assistant's log ends with `Ready: press Talk.` (`selop__raspi__pi__log`); don't press it yourself, it opens a
 microphone in my room: tell me to press **Talk** on the Speech Pipeline and ask something. Open them for me with `pi__things__workspace__open`. Then
 tell me in a few lines what is on, what is made up (`--pretend`), what isn't working and the one thing to do next, and how
-to undo it: the Plugins page, `starter/install.sh HOST --remove` and `starter/install-assistant.sh HOST --remove`.
+to undo it: the Plugins page, `starter/install.sh HOST --remove`, `starter/install-assistant.sh HOST --remove` and `starter/install-face.sh HOST --remove`.
 
 With `selop.workbench` on, end there: tell me to press the raspberry in the title bar. It shows my hardware as a picture, and each
 part opens its plugin. A HAT, a camera or a microphone I lack is only a grey shadow in it.

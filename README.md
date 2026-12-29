@@ -35,6 +35,7 @@ HAT yet, or it isn't recognised? It says which step fails, and sets the rest up 
 | a Raspberry Pi (a 5 tells the most) | [Raspberry Pi monitor](plugins/raspi/README.md) |
 | an AI HAT+ or a camera | the use cases you pick: [object detection](plugins/hailo-detection/README.md), [pose](plugins/hailo-pose/README.md), [segmentation](plugins/hailo-segmentation/README.md), [depth](plugins/hailo-depth/README.md) |
 | a microphone and a speaker | the [starter voice assistant](starter/README.md#the-voice-assistant), or one of your own, and the [speech pipeline](plugins/speech/README.md) |
+| a touch display on it, too | [a face](starter/README.md#its-face) for that assistant: tap it to talk |
 | an AI HAT+ 2 and a camera, neither in use | the [starter camera program](starter/README.md) on them |
 
 The plugins put nothing on the Raspberry Pi. The camera program is two Python files and a user service, and
