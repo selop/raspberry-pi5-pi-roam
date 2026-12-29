@@ -2,8 +2,6 @@
 // Raspberry Pi's journal and follows the new ones, over the monitor's one connection (`PiLink`); nothing is stored, and
 // nothing runs while nobody looks.
 import {
-	type CallerKey,
-	type Ctx,
 	callerKeyOf,
 	type FacetHost,
 	forbidden,
@@ -12,12 +10,12 @@ import {
 	reportError,
 	union,
 	untilAborted,
-	type WorkspaceId,
 	whileFollowed,
 } from "@earendil-works/pi-roam/v1";
-import { callerOf, Things, thingServer } from "@earendil-works/pi-roam/v1/server";
+import { callerOf, thingServer } from "@earendil-works/pi-roam/v1/server";
 import { PiLink } from "../contract.server.ts";
-import { type LogLine, PiId, PiKind } from "../contract.ts";
+import { type LogLine, PiId } from "../contract.ts";
+import { readsLog } from "../reads-log.ts";
 import { CHIP_COMMAND, chipOf } from "./chip.ts";
 import { CameraId, type SightPlugin } from "./define.ts";
 import {
@@ -164,12 +162,3 @@ const isReplayOf =
 	({ cursor }: SeesRecord) =>
 	(each: SeesRecord) =>
 		each.cursor === cursor;
-
-/** Whether the caller may read that Raspberry Pi's log there: a camera shows what is in it. */
-async function readsLog(
-	ctx: Ctx<PiRoamPrincipal>,
-	at: { readonly workspace: WorkspaceId; readonly thing: PiId; readonly callerKey: CallerKey },
-): Promise<boolean> {
-	const answer = await (await ctx.get(Things, {})).answerOf(at, ctx);
-	return answer !== null && answer.kind === PiKind.name && answer.ticks.includes("logs");
-}

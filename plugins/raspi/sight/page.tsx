@@ -1,9 +1,9 @@
 // A plugin's cameras on the page: the view, the make form and the texts, the same for every use case.
 import { type FacetSelf, type InputOf, Translations } from "@earendil-works/pi-roam/v1";
-import { type MakeProps, type ThingViewProps, thingPage } from "@earendil-works/pi-roam/v1/web";
+import { type MakeProps, type ThingViewProps, thingPage, useMessages } from "@earendil-works/pi-roam/v1/web";
 import type { ComponentType } from "react";
+import { PiPick } from "../pi-pick.tsx";
 import type { SightPlugin } from "./define.ts";
-import { CameraMake } from "./make.tsx";
 import { CameraScreen } from "./view.tsx";
 
 export function sightPage(self: FacetSelf, { Kind, View, messages }: SightPlugin, icon: ComponentType): void {
@@ -11,7 +11,8 @@ export function sightPage(self: FacetSelf, { Kind, View, messages }: SightPlugin
 		return <CameraScreen held={held} messages={messages} />;
 	}
 	function Make(props: MakeProps<InputOf<SightPlugin["Kind"]>>) {
-		return <CameraMake {...props} messages={messages} />;
+		const { t } = useMessages(messages);
+		return <PiPick {...props} texts={{ pi: t("pi"), choosePi: t("choosePi"), noPi: t("noPi") }} />;
 	}
 	thingPage(self, Kind, {
 		title: messages.message("kindTitle"),

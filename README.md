@@ -33,6 +33,7 @@ HAT yet, or it isn't recognised? It says which step fails, and sets the rest up 
 | --- | --- |
 | a Raspberry Pi (a 5 tells the most) | [Raspberry Pi monitor](plugins/raspi/README.md) |
 | an AI HAT+ or a camera | the use cases you pick: [object detection](plugins/hailo-detection/README.md), [pose](plugins/hailo-pose/README.md), [segmentation](plugins/hailo-segmentation/README.md), [depth](plugins/hailo-depth/README.md) |
+| a voice assistant of your own on it | the [speech pipeline](plugins/speech/README.md) |
 | an AI HAT+ 2 and a camera, neither in use | the [starter camera program](starter/README.md) on them |
 
 The plugins put nothing on the Raspberry Pi. The camera program is two Python files and a user service, and
@@ -55,6 +56,12 @@ works, step by step from the HAT to HailoRT. Any program can feed them: [the rec
 | [`selop.hailo-pose`](plugins/hailo-pose/README.md) | how people stand and move, as stick figures |
 | [`selop.hailo-segmentation`](plugins/hailo-segmentation/README.md) | the outline of each thing |
 | [`selop.hailo-depth`](plugins/hailo-depth/README.md) | how far everything is |
+
+**Speech pipeline** (`selop.speech`): a voice assistant at work, live, from the microphone through speech to text, the thinking and text
+to speech to the speaker, with how long each took. Loudness and text only, never sound. Your own assistant feeds it: [the
+records](docs/speech-records.md). [More](plugins/speech/README.md).
+
+![A question on its way through the five stages, and the same on a time axis](plugins/speech/demo.webp)
 
 **Hardware on the start screen** (`selop.workbench`), the picture at the top: the Raspberry Pi 5, its HAT, camera, cooler and power
 supply, to turn, take apart and press: each part opens its plugin. The raspberry in the title bar leads there from every page and says how the

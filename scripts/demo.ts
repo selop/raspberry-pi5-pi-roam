@@ -16,6 +16,8 @@ import { segmentation } from "../plugins/hailo-segmentation/contract.ts";
 import { PiKind } from "../plugins/raspi/contract.ts";
 import { fakeSsh, removeFake } from "../plugins/raspi/test/fake-ssh.node.ts";
 import { CHIP } from "../plugins/raspi/test/sight-sample.ts";
+import { PipelineKind } from "../plugins/speech/contract.ts";
+import { earlierTalk } from "./demo-talk.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const SECONDS = 10;
@@ -29,6 +31,7 @@ const DEMOS = {
 	"hailo-pose": { shows: "[data-camera=live]", viewport: CAMERA },
 	"hailo-segmentation": { shows: "[data-camera=live]", viewport: CAMERA },
 	"hailo-depth": { shows: "[data-camera=live]", viewport: CAMERA },
+	speech: { shows: "[data-pipeline=live]", viewport: CAMERA },
 	workbench: { shows: "[data-workbench-load]", viewport: { width: 1280, height: 900, phone: false } },
 } as const;
 type Demo = keyof typeof DEMOS;
@@ -46,6 +49,10 @@ const CASES = {
 	"hailo-depth": { ...depth, title: "Depth estimation", task: "depth", model: "scdepthv3" },
 } as const;
 
+type Case = keyof typeof CASES;
+const caseOf = (name: Demo): Case | undefined =>
+	name === "workbench" ? "hailo-detection" : name in CASES ? (name as Case) : undefined;
+
 const asked = process.argv.slice(2);
 for (const name of Object.keys(DEMOS) as Demo[]) if (asked.length === 0 || asked.includes(name)) await record(name);
 process.exit();
@@ -55,9 +62,10 @@ async function record(name: Demo): Promise<void> {
 	// Parts that move need more pictures a second than numbers that change.
 	const frame = name === "workbench" ? 100 : 200;
 	const now = Date.now();
-	const use = name === "raspi" ? undefined : CASES[name === "workbench" ? "hailo-detection" : name];
+	const shown = caseOf(name);
+	const use = shown === undefined ? undefined : CASES[shown];
 	// What `demo-pi.mjs` runs as its camera program.
-	process.env.DEMO_TASK = use?.task ?? "detection";
+	process.env.DEMO_TASK = name === "speech" ? "speech" : (use?.task ?? "detection");
 	const loaded = JSON.stringify({
 		__REALTIME_TIMESTAMP: String((now - 60_000) * 1000),
 		__CURSOR: "loaded",
@@ -65,11 +73,11 @@ async function record(name: Demo): Promise<void> {
 	});
 	const ssh = await fakeSsh({
 		live: join(ROOT, "scripts/demo-pi.mjs"),
-		answers: { SEES: "", "[HAILO": loaded, "0x1e60": CHIP },
+		answers: { SEES: "", TALKS: earlierTalk(now).join("\n"), "[HAILO": loaded, "0x1e60": CHIP },
 	});
 	const frames = await mkdtemp(join(tmpdir(), "selop-demo-"));
 	const needed =
-		name === "workbench" ? [...Object.keys(CASES), name, "circuit-board"] : use === undefined ? [] : [name];
+		name === "workbench" ? [...Object.keys(CASES), name, "circuit-board"] : name === "raspi" ? [] : [name];
 	const plugins = ["raspi", ...needed].map((each) => join(ROOT, "plugins", each));
 	const page = await openPage(
 		{ plugins, as: (server, ctx) => owner(server, ctx), viewport, colorScheme: "dark" },
@@ -126,7 +134,11 @@ async function things(page: OpenedPage, name: Demo): Promise<{ workspace: Worksp
 		const input = { host: "pi@pi5.local", services, hot: 60 };
 		const { thing: pi } = await makeThing(store, PiKind, { workspace, name: "Raspberry Pi 5", input, by }, ctx);
 		if (name === "raspi") return { workspace, thing: pi };
-		const { Kind, title } = CASES[name === "workbench" ? "hailo-detection" : name];
+		if (name === "speech") {
+			const pipeline = { workspace, name: "Speech pipeline", input: { pi }, by };
+			return { workspace, thing: (await makeThing(store, PipelineKind, pipeline, ctx)).thing };
+		}
+		const { Kind, title } = CASES[caseOf(name)!];
 		return {
 			workspace,
 			thing: (await makeThing(store, Kind, { workspace, name: title, input: { pi }, by }, ctx)).thing,

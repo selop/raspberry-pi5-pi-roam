@@ -1,5 +1,6 @@
-// A camera's make form: which of the Raspberry Pis watched here it is on, chosen already where there is one.
-import { type InputOf, idOf } from "@earendil-works/pi-roam/v1";
+// The make form of a thing on a watched Pi, for the plugins that have one: which of the Pis watched here it is on, chosen
+// already where there is one.
+import { idOf } from "@earendil-works/pi-roam/v1";
 import {
 	ErrorLine,
 	type MakeProps,
@@ -7,17 +8,17 @@ import {
 	RowList,
 	RowNote,
 	useMakeState,
-	useMessages,
 	useThings,
 } from "@earendil-works/pi-roam/v1/web";
 import { useState } from "react";
-import { type PiId, PiKind } from "../contract.ts";
-import type { SightPlugin } from "./define.ts";
+import { type PiId, PiKind } from "./contract.ts";
 
-type Props = MakeProps<InputOf<SightPlugin["Kind"]>> & Pick<SightPlugin, "messages">;
+type Props = MakeProps<{ readonly pi: PiId }> & {
+	/** The plugin's own texts: the row's label, what to do, and what is missing without a Pi. */
+	readonly texts: { readonly pi: string; readonly choosePi: string; readonly noPi: string };
+};
 
-export function CameraMake({ messages, workspace, onState, prefill }: Props) {
-	const { t } = useMessages(messages);
+export function PiPick({ texts, workspace, onState, prefill }: Props) {
 	const listed = useThings(workspace, { kind: PiKind });
 	const [picked, setPicked] = useState<PiId | undefined>(prefill?.pi);
 	const pis =
@@ -36,20 +37,20 @@ export function CameraMake({ messages, workspace, onState, prefill }: Props) {
 			waiting
 				? { kind: "waiting" }
 				: pi === undefined
-					? { kind: "missing", line: t(none ? "noPi" : "choosePi") }
+					? { kind: "missing", line: none ? texts.noPi : texts.choosePi }
 					: { kind: "ready", input: { pi } },
-		[waiting, pi, none, t],
+		[waiting, pi, none, texts.noPi, texts.choosePi],
 	);
 	if (listed.kind === "failed") return <ErrorLine text={listed.error} />;
 	if (pis === undefined) return null;
-	if (none) return <RowNote>{t("noPi")}</RowNote>;
+	if (none) return <RowNote>{texts.noPi}</RowNote>;
 	return (
 		<RowList>
 			<PickRow
-				label={t("pi")}
+				label={texts.pi}
 				onPick={setPicked}
 				options={pis}
-				placeholder={t("choosePi")}
+				placeholder={texts.choosePi}
 				value={pi ?? ("" as PiId)}
 			/>
 		</RowList>

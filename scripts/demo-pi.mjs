@@ -1,8 +1,9 @@
 // A made-up Raspberry Pi 5 with an AI HAT+ 2 for the demos: prints what the monitor's probe would, a sample a second,
-// and what the starter's camera program says with --pretend (`DEMO_TASK` its task). Nothing here was recorded anywhere.
+// and what the starter's camera program says with --pretend (`DEMO_TASK` its task), or a voice assistant (`speech`). Nothing here was recorded anywhere.
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
+import { talk } from "./demo-talk.mjs";
 
 const begun = Date.now();
 const say = (text, unit = "pi5-camera") => {
@@ -59,11 +60,15 @@ CHAT.forEach((text, n) => {
 	setTimeout(() => say(text, "assistant"), 900 + n * 2200);
 });
 
+const task = process.env.DEMO_TASK ?? "detection";
+if (task === "speech") setTimeout(() => talk((record) => say(record, "assistant")), 3000);
+
 const program = fileURLToPath(new URL("../starter/camera.py", import.meta.url));
-const options = ["-B", program, "--pretend", "--task", process.env.DEMO_TASK ?? "detection", "--describe-every", "5"];
+const options = ["-B", program, "--pretend", "--task", task, "--describe-every", "5"];
 let camera;
 // Once the page is there, so that it sees the first frame.
 setTimeout(() => {
+	if (task === "speech") return;
 	camera = spawn("python3", options, { stdio: ["ignore", "ignore", "pipe"] });
 	createInterface({ input: camera.stderr }).on("line", (line) => say(line));
 }, 3000);
