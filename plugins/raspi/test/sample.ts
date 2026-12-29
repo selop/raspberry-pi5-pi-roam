@@ -17,6 +17,8 @@ export const lines = (over: Record<string, string> = {}): string[] =>
 		supply: "5000",
 		hat: "Raspberry Pi AI HAT+ 2",
 		hailo: "yes",
+		microphones: "yes",
+		microphone: "live USB PnP Sound Device",
 		camerauser: "/usr/bin/python3 -u /home/pi/camera.py --task pose",
 		volt: "     EXT5V_V volt(24)=5.08421000V",
 		"unit user": "my-app LoadState=loaded\tActiveState=active\tNRestarts=0\tActiveEnterTimestamp=@1797696145\t",

@@ -1,6 +1,6 @@
 // The parts, in millimetres after Raspberry Pi's mechanical drawings, simplified to what one recognises: the Raspberry
 // Pi 5 (its lower left corner at 0, 0, its ports at the front and the right), an AI HAT+ 2 over it, a Camera Module 3
-// beside them, the ribbon cables between, an Active Cooler under the HAT, and the power supply. `scene(open)` puts them together (0) or takes them apart (1).
+// beside them, the ribbon cables between, an Active Cooler under the HAT, the power supply, and a USB microphone. `scene(open)` puts them together (0) or takes them apart (1).
 import type { Model } from "./chip.ts";
 import {
 	type Color,
@@ -16,7 +16,7 @@ import {
 	type Vec,
 } from "./solids.ts";
 
-export type Part = "pi" | "hat" | "camera" | "cooler" | "supply";
+export type Part = "pi" | "hat" | "camera" | "cooler" | "supply" | "microphone";
 /** The parts one can press, and what only holds them together. */
 export type Piece = Part | "hat-cable" | "camera-cable" | "supply-cable" | "screw";
 
@@ -467,6 +467,32 @@ function supply(out: number): Solid<Piece>[] {
 	];
 }
 
+/** A USB microphone in the upper of the ports beside the header: its plug, its body, a neck and the foam on it. */
+function microphone(): Solid<Part>[] {
+	const [x, y, z] = [87.8, 46.2, 12.8];
+	const along = (color: Color, radius: number, from: number, to: number): Solid<Part> =>
+		prism("microphone", color, "x", round(y, z, radius, 16), x + from, x + to);
+	const head = x + 11;
+	return [
+		prism("microphone", METAL, "x", rounded(y - 5.4, z - 2.2, 10.8, 4.4, 0.5), x - 9, x),
+		prism("microphone", [0.56, 0.01, 250], "x", rounded(y - 6.4, z - 3.4, 12.8, 6.8, 1.4), x, x + 15, []),
+		along(STEEL, 1.2, 15, 15.6),
+		prism("microphone", STEEL, "z", round(head, y, 1.1, 12), z + 3.4, z + 14),
+		// The foam: rings that round it off.
+		...[2.6, 3.8, 4.3, 4.3, 3.7, 2.4].map((radius, ring) =>
+			prism<Part>(
+				"microphone",
+				[0.44, 0.012, 250],
+				"z",
+				round(head, y, radius),
+				z + 14 + ring * 1.7,
+				z + 15.7 + ring * 1.7,
+			),
+		),
+	];
+}
+
+const MICROPHONE = microphone();
 const PI = raspberryPi();
 const COOLER = cooler();
 const HAT = hat();
@@ -482,6 +508,7 @@ export function offsets(open: number): Readonly<Record<Part, Vec>> {
 		hat: [0, 0, between(14.5, 46, open)],
 		cooler: [0, 0, between(0, 11, open)],
 		supply: [0, 0, 0],
+		microphone: [between(0, 8, open), 0, 0],
 		camera: [between(-22, -50, open), between(0, 2, open), between(15, 34, open)],
 	};
 }
@@ -538,6 +565,7 @@ export function scene(open: number, { full, models, rise }: Load = UNKNOWN): Sol
 		...PI,
 		...COOLER.map((solid) => moved(solid, at.cooler)),
 		...supply(9 * open),
+		...MICROPHONE.map((solid) => moved(solid, at.microphone)),
 		...posts,
 		// From the HAT's edge round to the Raspberry Pi's PCIe socket.
 		...ribbon("hat-cable", AMBER, [28, 28], 11, [
@@ -563,7 +591,8 @@ export function scene(open: number, { full, models, rise }: Load = UNKNOWN): Sol
 export function anchors(open: number): Readonly<Record<Part, Vec>> {
 	const at = offsets(open);
 	return {
-		pi: [87.7, 28, 9],
+		pi: [87.4, 10, 5],
+		microphone: [103 + at.microphone[0], 46.2, 12.8],
 		hat: [40.6, 28, at.hat[2] + 3.9],
 		cooler: [57.5, 29, at.cooler[2] + 9],
 		supply: [BRICK.x + 7, BRICK.y, BRICK.z + 7],

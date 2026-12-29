@@ -72,6 +72,17 @@ hailo() {
   echo "hailo no"
 }
 # A HAT+ made to stack with others is in a folder of its own (hat_type1).
+# The USB sound devices one can record from, as the kernel names them, and whether a program is recording.
+microphones() {
+  [ -r /proc/asound/cards ] || return
+  echo "microphones yes"
+  for card in /proc/asound/card[0-9]*; do
+    [ -e "$card/usbid" ] && [ -d "$card/pcm0c" ] || continue
+    live=quiet
+    grep -qs RUNNING "$card"/pcm*c/sub*/status && live=live
+    echo "microphone $live $(sed -n "s/^ *\${card##*card} \\[.*\\]: [^ ]* - //p" /proc/asound/cards)"
+  done
+}
 # What the supply said it can give, in mA, a big-endian number the firmware left (Pi 5).
 supply=$(od -An -tu1 /proc/device-tree/chosen/power/max_current 2>/dev/null | awk '{ print (($1 * 256 + $2) * 256 + $3) * 256 + $4 }')
 hat=$(cat /proc/device-tree/hat*/product 2>/dev/null | tr '\\0' ';' | sed 's/;$//; s/;/; /g')
@@ -95,6 +106,7 @@ while :; do
   echo "supply $supply"
   echo "hat $hat"
   hailo
+  microphones
   cameras
 ${shown}
   now=$(cut -d' ' -f1 /proc/uptime)

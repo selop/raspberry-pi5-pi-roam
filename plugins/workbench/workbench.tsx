@@ -88,6 +88,7 @@ function Placed({ place }: { readonly place: WorkspaceId }) {
 
 function Workbench({ place }: { readonly place: WorkspaceId }) {
 	const { t } = useMessages(messages);
+	const links = useLinks();
 	const targets = useTargets(place);
 	const [apart, setApart] = usePageSlot(Apart);
 	const [played, setPlayed] = usePageSlot(Played);
@@ -109,10 +110,16 @@ function Workbench({ place }: { readonly place: WorkspaceId }) {
 	const labels = useRef<HTMLDivElement>(null);
 	const bench = useRef<HTMLElement>(null);
 	const compact = useCompact(bench);
+	const speech = targets?.microphone[0];
 	const press = (part: Part) => {
 		const way = (of: Part) =>
 			labels.current?.querySelector<HTMLElement>(`[data-workbench-part="${of}"] :is(a, button)`);
-		// Without a label of their own, the cooler and the supply lead where the Raspberry Pi does.
+		if (compact && part === "microphone" && speech?.kind === "open") {
+			const { workspace, thing } = speech.found;
+			links.open({ kind: "thing", workspace, thing });
+			return;
+		}
+		// Without a label of their own, the others lead where the Raspberry Pi does.
 		(way(part) ?? way("pi"))?.click();
 	};
 	const label = (part: Part, state: ReactNode): ReactNode => (
@@ -134,11 +141,21 @@ function Workbench({ place }: { readonly place: WorkspaceId }) {
 	const sight = targets?.hat.find((target) => target.kind === "open");
 	const now = useNow(place, targets?.pi[0]);
 	const attached = attachedOf(now?.snapshot ?? null);
-	const gone = (["hat", "camera", "cooler"] as const).filter((part) => attached[part] === "missing");
+	const gone = (["hat", "camera", "cooler", "microphone"] as const).filter((part) => attached[part] === "missing");
 	const hatState = (): ReactNode => {
 		if (attached.hat === "missing") return t("notConnected");
 		if (attached.hat === "silent") return t("silent");
 		return chip === null ? t("useCases") : <HatState chip={chip} compact={compact} />;
+	};
+	const microphoneState = (): ReactNode => {
+		if (attached.microphone === "missing") return t("notConnected");
+		const live = now?.status === "online" && now.snapshot?.microphones?.some((each) => each.live) === true;
+		return (
+			<>
+				{live ? <span aria-hidden="true" className={styles.led} data-status="online" /> : null}
+				{speech?.kind === "make" ? t("setUp", t("speech")) : t("speech")}
+			</>
+		);
 	};
 	const cameraState = (): string => {
 		if (attached.camera === "missing") return t("notConnected");
@@ -162,6 +179,7 @@ function Workbench({ place }: { readonly place: WorkspaceId }) {
 				{label("camera", cameraState())}
 				{label("hat", hatState())}
 				{compact ? null : label("cooler", <CoolerState gone={attached.cooler === "missing"} now={now} />)}
+				{compact ? null : label("microphone", microphoneState())}
 				{label("pi", <PiState target={targets?.pi[0]} />)}
 				{compact ? null : label("supply", <SupplyState now={now} />)}
 			</div>
@@ -194,7 +212,14 @@ function Workbench({ place }: { readonly place: WorkspaceId }) {
 }
 
 /** The parts' names where there is little room. */
-const SHORT = { camera: "cameraShort", hat: "hat", pi: "piShort", cooler: "cooler", supply: "supply" } as const;
+const SHORT = {
+	camera: "cameraShort",
+	hat: "hat",
+	pi: "piShort",
+	cooler: "cooler",
+	supply: "supply",
+	microphone: "microphone",
+} as const;
 
 /** Whether `element` is too narrow for labels beside the picture; known before the first paint. */
 function useCompact(element: RefObject<HTMLElement | null>): boolean {
@@ -528,7 +553,7 @@ const Piece = memo(function Piece({ painted: { part, shapes } }: { readonly pain
 	);
 });
 
-const PARTS: readonly Part[] = ["camera", "hat", "cooler", "pi", "supply"];
+const PARTS: readonly Part[] = ["camera", "hat", "cooler", "microphone", "pi", "supply"];
 
 /** Where the labels stand (`workbench.module.css`): their line's end, and whether it leaves them to the right. */
 const LEADS: Readonly<Record<Part, { readonly to: Flat; readonly bend: number }>> = {
@@ -536,7 +561,8 @@ const LEADS: Readonly<Record<Part, { readonly to: Flat; readonly bend: number }>
 	cooler: { to: [598, 186], bend: -22 },
 	supply: { to: [60, 336], bend: 0 },
 	hat: { to: [574, 96], bend: -34 },
-	pi: { to: [598, 276], bend: -22 },
+	microphone: { to: [598, 276], bend: -22 },
+	pi: { to: [598, 340], bend: -22 },
 };
 
 /** A line from a part to its label, bent as a trace is, with a via at the part. */

@@ -39,6 +39,8 @@ const sample = () => {
 			"supply 5000",
 			"hat Raspberry Pi AI HAT+ 2",
 			"hailo yes",
+			"microphones yes",
+			"microphone live USB PnP Sound Device",
 			"cameras yes",
 			"camera 0 : imx708 [4608x2592 10-bit RGGB] (made up)",
 			"camerauser /usr/bin/python3 camera.py",

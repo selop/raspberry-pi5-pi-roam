@@ -46,7 +46,7 @@ Let me fix the hardware or install packages myself. The rest can go on without t
 | `selop.hailo-segmentation`, Instance segmentation | as above, and I want outlines instead of boxes |
 | `selop.hailo-depth`, Depth estimation | as above, and I want to know what is near and far |
 | `selop.speech`, Speech pipeline | there is a `microphone` and a `speaker`, and I run a voice assistant of my own that prints its records (`docs/speech-records.md`), or want to teach it to |
-| `selop.workbench`, Hardware on the start screen | the board is a Raspberry Pi 5 with a HAT or a camera: it is the way in to everything else. It needs the monitor and all four use cases turned on, also those I don't pick: they only offer to be set up, and use no chip |
+| `selop.workbench`, Hardware on the start screen | the board is a Raspberry Pi 5 with a HAT or a camera: it is the way in to everything else. It needs the monitor, all four use cases and the speech pipeline turned on, also those I don't pick: they only offer to be set up, and use no chip |
 | `selop.circuit-board`, Circuit board look | I ask for it: Pi's pages in round corners, green and gold, for everyone on this Pi |
 
 The four `selop.hailo-…` are use cases, one plugin each. Suggest object detection to start with, name the other three in a line each, and let me
@@ -104,4 +104,4 @@ tell me in a few lines what is on, what is made up (`--pretend`), what isn't wor
 to undo it: the Plugins page, and `starter/install.sh HOST --remove`.
 
 With `selop.workbench` on, end there: tell me to press the raspberry in the title bar. It shows my hardware as a picture, and each
-part opens its plugin. A HAT or a camera I lack is only a grey shadow in it.
+part opens its plugin. A HAT, a camera or a microphone I lack is only a grey shadow in it.

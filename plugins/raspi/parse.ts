@@ -79,6 +79,7 @@ export function parseBlock({ at, lines }: Block, before?: Cpu): { snapshot: Snap
 	const processes: Snapshot["processes"] = [];
 	const services: Service[] = [];
 	const cameras: NonNullable<Snapshot["cameras"]> = [];
+	const microphones: NonNullable<Snapshot["microphones"]> = [];
 	const users = new Set<string>();
 	for (const line of lines) {
 		const space = line.indexOf(" ");
@@ -93,6 +94,9 @@ export function parseBlock({ at, lines }: Block, before?: Cpu): { snapshot: Snap
 		} else if (key === "camera") {
 			const found = camera(value);
 			if (found) cameras.push(found);
+		} else if (key === "microphone") {
+			const match = /^(live|quiet) (.+)$/.exec(value);
+			if (match) microphones.push({ name: match[2]!, live: match[1] === "live" });
 		} else if (key === "camerauser") {
 			if (value !== "") users.add(nameOf(value));
 		} else values.set(key, value);
@@ -122,6 +126,7 @@ export function parseBlock({ at, lines }: Block, before?: Cpu): { snapshot: Snap
 			cameras: values.has("cameras") ? cameras : null,
 			hat: text("hat") === "" ? null : text("hat"),
 			hailo: values.has("hailo") ? text("hailo") === "yes" : null,
+			microphones: values.has("microphones") ? microphones : null,
 			cameraUsers: [...users],
 			processes,
 			services,

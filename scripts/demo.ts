@@ -77,7 +77,7 @@ async function record(name: Demo): Promise<void> {
 	});
 	const frames = await mkdtemp(join(tmpdir(), "selop-demo-"));
 	const needed =
-		name === "workbench" ? [...Object.keys(CASES), name, "circuit-board"] : name === "raspi" ? [] : [name];
+		name === "workbench" ? [...Object.keys(CASES), "speech", name, "circuit-board"] : name === "raspi" ? [] : [name];
 	const plugins = ["raspi", ...needed].map((each) => join(ROOT, "plugins", each));
 	const page = await openPage(
 		{ plugins, as: (server, ctx) => owner(server, ctx), viewport, colorScheme: "dark" },
@@ -138,6 +138,8 @@ async function things(page: OpenedPage, name: Demo): Promise<{ workspace: Worksp
 			const pipeline = { workspace, name: "Speech pipeline", input: { pi }, by };
 			return { workspace, thing: (await makeThing(store, PipelineKind, pipeline, ctx)).thing };
 		}
+		if (name === "workbench")
+			await makeThing(store, PipelineKind, { workspace, name: "Speech pipeline", input: { pi }, by }, ctx);
 		const { Kind, title } = CASES[caseOf(name)!];
 		return {
 			workspace,

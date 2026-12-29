@@ -7,10 +7,11 @@ import { detection } from "../hailo-detection/contract.ts";
 import { pose } from "../hailo-pose/contract.ts";
 import { segmentation } from "../hailo-segmentation/contract.ts";
 import { PiKind } from "../raspi/contract.ts";
+import { PipelineKind } from "../speech/contract.ts";
 import { Hardware } from "./contract.ts";
 import type { Part } from "./hardware.ts";
 
-type Case = "monitor" | "detection" | "pose" | "segmentation" | "depth";
+type Case = "monitor" | "detection" | "pose" | "segmentation" | "depth" | "speech";
 
 export const KINDS = {
 	monitor: PiKind,
@@ -18,6 +19,7 @@ export const KINDS = {
 	pose: pose.Kind,
 	segmentation: segmentation.Kind,
 	depth: depth.Kind,
+	speech: PipelineKind,
 } as const;
 
 /** The plugins behind each part; pressed, a part with one opens it, one with more asks which. */
@@ -26,6 +28,7 @@ const BEHIND: Readonly<Record<Part, readonly Case[]>> = {
 	cooler: ["monitor"],
 	supply: ["monitor"],
 	camera: ["detection"],
+	microphone: ["speech"],
 	hat: ["detection", "pose", "segmentation", "depth"],
 };
 
@@ -68,6 +71,7 @@ export function useTargets(place: WorkspaceId): Readonly<Record<Part, readonly T
 			cooler: BEHIND.cooler.flatMap(targets),
 			supply: BEHIND.supply.flatMap(targets),
 			camera: BEHIND.camera.flatMap(targets),
+			microphone: BEHIND.microphone.flatMap(targets),
 		};
 	}, [place, near, below, makes]);
 }

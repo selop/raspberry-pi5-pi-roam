@@ -3,14 +3,15 @@
 	"name": "selop.workbench",
 	"version": "0.1.0",
 	"title": "Hardware on the start screen",
-	"description": "Shows your Raspberry Pi 5, its AI HAT+ 2, camera, cooler and power supply on the start screen, isometric, to turn and take apart. Press a part to open its plugin: the monitor, or what the camera sees.",
+	"description": "Shows your Raspberry Pi 5, its AI HAT+ 2, camera, microphone, cooler and power supply on the start screen, isometric, to turn and take apart. Press a part to open its plugin: the monitor, what the camera sees, or what the microphone hears.",
 	"icon": "layers",
 	"requires": [
 		"selop.hailo-depth",
 		"selop.hailo-detection",
 		"selop.hailo-pose",
 		"selop.hailo-segmentation",
-		"selop.raspi"
+		"selop.raspi",
+		"selop.speech"
 	],
 	"default": "off"
 }

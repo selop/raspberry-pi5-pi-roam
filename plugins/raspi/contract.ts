@@ -96,6 +96,8 @@ export const Snapshot = obj({
 	hat: orNull(str()),
 	/** Whether a Hailo chip is on its PCIe bus; `null` while that isn't known. */
 	hailo: orNull(bool()),
+	/** The USB microphones, and whether something is recording from each now; `null` where the kernel has no sound. */
+	microphones: orNull(arr(obj({ name: str(), live: bool() }))),
 	/** The programs using a camera now. */
 	cameraUsers: arr(str()),
 	/** The busiest processes, in percent of one core. */

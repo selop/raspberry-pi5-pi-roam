@@ -23,10 +23,17 @@ import { type PiId, PiKind } from "../../raspi/contract.ts";
 import { fakeSsh, removeFake, takeDown } from "../../raspi/test/fake-ssh.node.ts";
 import { journalLine } from "../../raspi/test/sample.ts";
 import { CHIP } from "../../raspi/test/sight-sample.ts";
+import { PipelineKind } from "../../speech/contract.ts";
 
-const plugins = ["raspi", "hailo-detection", "hailo-pose", "hailo-segmentation", "hailo-depth", "workbench"].map(
-	(name) => fileURLToPath(new URL(`../../${name}`, import.meta.url)),
-);
+const plugins = [
+	"raspi",
+	"hailo-detection",
+	"hailo-pose",
+	"hailo-segmentation",
+	"hailo-depth",
+	"speech",
+	"workbench",
+].map((name) => fileURLToPath(new URL(`../../${name}`, import.meta.url)));
 
 let folder: string | undefined;
 let page: OpenedPage | undefined;
@@ -245,18 +252,44 @@ it("tells a fan standing still from none, and a supply too weak", { skip: BROWSE
 	assert.match(await browser.evaluate<string>(state("supply")), /Low power · 4\.62 V · 3 A$/);
 });
 
+it(
+	"leads from the microphone to the speech pipeline, and says when it is recording",
+	{ skip: BROWSER_SKIP },
+	async () => {
+		const { page, pi } = await start(true);
+		const { browser } = page;
+		const mic = "[data-workbench-part=microphone]";
+		await browser.wait(`document.querySelector("${mic} [data-status=online]")`);
+		assert.match(
+			await browser.evaluate<string>(`document.querySelector("${mic}").textContent`),
+			/Set up: Speech pipeline$/,
+		);
+		const pipeline = await page.server.host.root(async (ctx) => {
+			const things = await ctx.get(Things, {});
+			const workspace = await things.pi({}, ctx);
+			const by = { kind: "person", person: page.as.person } as const;
+			const input = { pi: pi as PiId };
+			return (await makeThing(things, PipelineKind, { workspace, name: "Assistant", input, by }, ctx)).thing;
+		}, context);
+		await browser.wait(`document.querySelector("${mic} a")`);
+		await browser.click(`${mic} a`);
+		await browser.wait(`location.pathname.endsWith("/t/${pipeline}")`);
+	},
+);
+
 it("draws what isn't connected as a shadow, and says so", { skip: BROWSER_SKIP }, async () => {
-	const ssh = await fakeSsh({ over: { hat: "", hailo: "no", "camera 0": "", fan: "" } });
+	const ssh = await fakeSsh({ over: { hat: "", hailo: "no", "camera 0": "", fan: "", microphone: "" } });
 	const { browser } = (await start(true, ssh)).page;
-	await browser.wait(`document.querySelector("[data-workbench] svg").dataset.gone === "hat camera cooler"`);
+	await browser.wait(`document.querySelector("[data-workbench] svg").dataset.gone === "hat camera cooler microphone"`);
 	const state = (part: string) =>
 		browser.evaluate<string>(`document.querySelector("[data-workbench-part=${part}]").textContent`);
 	assert.match(await state("hat"), /Not connected$/);
 	assert.match(await state("camera"), /Not connected$/);
 	assert.match(await state("cooler"), /No fan found$/);
+	assert.match(await state("microphone"), /Not connected$/);
 	const opacity = (piece: string) =>
 		browser.evaluate<string>(`getComputedStyle(document.querySelector("[data-piece=${piece}]")).opacity`);
 	assert.equal(await opacity("pi"), "1");
-	for (const piece of ["hat", "hat-cable", "screw", "camera", "camera-cable", "cooler"])
+	for (const piece of ["hat", "hat-cable", "screw", "camera", "camera-cable", "cooler", "microphone"])
 		assert.notEqual(await opacity(piece), "1");
 });

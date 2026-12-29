@@ -28,6 +28,7 @@ describe("a sample", () => {
 			cameras: [{ name: "imx708", size: "4608 × 2592" }],
 			hat: "Raspberry Pi AI HAT+ 2",
 			hailo: true,
+			microphones: [{ name: "USB PnP Sound Device", live: true }],
 			cameraUsers: ["camera.py"],
 			processes: [],
 			services: [
@@ -65,6 +66,13 @@ it("tells no HAT and no Hailo chip from not knowing", () => {
 	assert.deepEqual(at(), [null, null]);
 	assert.deepEqual(at("hat ", "hailo no"), [null, false]);
 	assert.deepEqual(at("hat Sense HAT", "hailo no"), ["Sense HAT", false]);
+});
+
+it("tells no microphone from no sound at all", () => {
+	const microphones = (...only: string[]) => parseBlock({ at: 1, lines: only }).snapshot.microphones;
+	assert.deepEqual([microphones(), microphones("microphones yes")], [null, []]);
+	const quiet = microphones("microphones yes", "microphone quiet Yeti Nano");
+	assert.deepEqual(quiet, [{ name: "Yeti Nano", live: false }]);
 });
 
 it("tells no camera from no tool to look with", () => {

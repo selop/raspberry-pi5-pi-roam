@@ -44,7 +44,14 @@
 }
 
 .scene:not(:active)
-	:is([data-piece="pi"], [data-piece="hat"], [data-piece="camera"], [data-piece="cooler"], [data-piece="supply"]) {
+	:is(
+		[data-piece="pi"],
+		[data-piece="hat"],
+		[data-piece="camera"],
+		[data-piece="cooler"],
+		[data-piece="supply"],
+		[data-piece="microphone"]
+	) {
 	cursor: pointer;
 }
 
@@ -53,7 +60,8 @@
 .scene[data-over="hat"] [data-piece="hat"],
 .scene[data-over="camera"] [data-piece="camera"],
 .scene[data-over="cooler"] [data-piece="cooler"],
-.scene[data-over="supply"] [data-piece="supply"] {
+.scene[data-over="supply"] [data-piece="supply"],
+.scene[data-over="microphone"] [data-piece="microphone"] {
 	translate: 0 -5px;
 }
 
@@ -61,7 +69,8 @@
 .scene[data-over="hat"] [data-piece="hat"] > path:not([stroke="none"], [fill="none"]),
 .scene[data-over="camera"] [data-piece="camera"] > path:not([stroke="none"], [fill="none"]),
 .scene[data-over="cooler"] [data-piece="cooler"] > path:not([stroke="none"], [fill="none"]),
-.scene[data-over="supply"] [data-piece="supply"] > path:not([stroke="none"], [fill="none"]) {
+.scene[data-over="supply"] [data-piece="supply"] > path:not([stroke="none"], [fill="none"]),
+.scene[data-over="microphone"] [data-piece="microphone"] > path:not([stroke="none"], [fill="none"]) {
 	stroke: var(--accent);
 	stroke-width: 0.9;
 }
@@ -69,14 +78,16 @@
 /* A part that isn't connected, with its cable and the HAT's screws: a grey shadow of itself. */
 .scene[data-gone~="hat"] :is([data-piece="hat"], [data-piece="hat-cable"], [data-piece="screw"]),
 .scene[data-gone~="camera"] :is([data-piece="camera"], [data-piece="camera-cable"]),
-.scene[data-gone~="cooler"] [data-piece="cooler"] {
+.scene[data-gone~="cooler"] [data-piece="cooler"],
+.scene[data-gone~="microphone"] [data-piece="microphone"] {
 	opacity: 0.16;
 	filter: grayscale(1);
 }
 
 .scene[data-gone~="hat"] [data-lead="hat"],
 .scene[data-gone~="camera"] [data-lead="camera"],
-.scene[data-gone~="cooler"] [data-lead="cooler"] {
+.scene[data-gone~="cooler"] [data-lead="cooler"],
+.scene[data-gone~="microphone"] [data-lead="microphone"] {
 	stroke: var(--semantic-color-border-secondary);
 	stroke-dasharray: 3 4;
 }
@@ -139,8 +150,14 @@
 	translate: 0 -50%;
 }
 
-.label[data-workbench-part="pi"] {
+.label[data-workbench-part="microphone"] {
 	inset-block-start: 69%;
+	left: 78.7%;
+	translate: 0 -50%;
+}
+
+.label[data-workbench-part="pi"] {
+	inset-block-start: 85%;
 	left: 78.7%;
 	translate: 0 -50%;
 }
