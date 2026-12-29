@@ -10,7 +10,7 @@ screen, in place of Pi's mark. Each part leads to its plugin.
 | the Raspberry Pi 5 | [Raspberry Pi monitor](../raspi/README.md); its label shows the temperature and the CPU live |
 | the Camera Module 3 | [Object detection](../hailo-detection/README.md) |
 | the AI HAT+ 2 | the four use cases that run on the Hailo chip, each with a button that [turns it on or off](../raspi/README.md#turning-use-cases-on-and-off) |
-| the USB microphone | [Speech pipeline](../speech/README.md); a green dot on its label while a program records from it |
+| the USB microphone | [Speech Pipeline](../speech/README.md); a green dot on its label while a program records from it |
 | the Active Cooler | the monitor; its label shows how fast the fan turns, **Idle** while it stands still |
 | the power supply | the monitor; its label shows the voltage that arrives, amber when it is too low, and the current the supply offers (5 A for the 27 W one) |
 

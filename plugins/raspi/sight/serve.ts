@@ -24,21 +24,37 @@ import {
 	isFor,
 	loadedOf,
 	newestOf,
+	PREVIEW,
+	previewNow,
+	previewOf,
 	recordOf,
 	SEES,
 	type SeesRecord,
 	STILL,
 	sessionsOf,
+	type TakenPreview,
+	withPreviews,
 	withRecords,
 } from "./records.ts";
 import { Sight, type UseCase } from "./schema.ts";
 
 /** How many records are read back when someone starts looking. */
 const BACK = 1000;
+/** How many previews: they are big, and most are only good for a second. */
+const PREVIEWS_BACK = 100;
 /** A program that said something this recently is live: it is silent for some seconds while a vision model looks. */
 const LIVE_MS = 10_000;
 
-const NOTHING: Sight = { pi: null, ready: false, online: false, live: false, newest: null, sessions: [], loaded: null };
+const NOTHING: Sight = {
+	pi: null,
+	ready: false,
+	online: false,
+	live: false,
+	newest: null,
+	preview: null,
+	sessions: [],
+	loaded: null,
+};
 
 /** Serves `plugin`'s cameras on `host`, each showing `use`. */
 export function serveSight(
@@ -67,16 +83,29 @@ export function serveSight(
 			now.set({ ...now.value, pi });
 			const link = await ctx.get(PiLink, { pi });
 			let records: readonly SeesRecord[] = [];
+			let previews: readonly TakenPreview[] = [];
 			let quiet: ReturnType<typeof setTimeout> | undefined;
 			const take = (lines: readonly LogLine[], live: boolean) => {
-				const before = records;
+				const [before, shown] = [records, previews];
 				records = withRecords(records, lines.flatMap((line) => recordOf(line) ?? []).filter(isFor(use)));
+				previews = withPreviews(
+					previews,
+					lines.flatMap((line) => previewOf(line) ?? []),
+					records,
+				);
+				const same = records === before && previews === shown;
 				const loaded = lines.map(loadedOf).findLast((each) => each !== undefined);
-				if (records === before && loaded === undefined) return;
+				if (same && loaded === undefined) return;
 				now.set({
 					...now.value,
 					...(loaded === undefined ? {} : { loaded }),
-					...(records === before ? {} : { newest: newestOf(records), sessions: sessionsOf(records) }),
+					...(same
+						? {}
+						: {
+								newest: newestOf(records),
+								preview: previewNow(records, previews),
+								sessions: sessionsOf(records, previews),
+							}),
 					live: live || now.value.live,
 				});
 			};
@@ -105,12 +134,13 @@ export function serveSight(
 				now.set({ ...now.value, online, ...(online ? {} : { live: false }) });
 				if (!online) return;
 				try {
-					const [sees, still, hailo] = await Promise.all([
+					const [sees, still, hailo, shown] = await Promise.all([
 						link.history({ prefix: SEES, limit: BACK }, ctx),
 						link.history({ prefix: STILL, limit: 1 }, ctx),
 						link.history({ prefix: HAILO, limit: 1 }, ctx),
+						link.history({ prefix: PREVIEW, limit: PREVIEWS_BACK }, ctx),
 					]);
-					take([...sees.lines, ...hailo.lines], false);
+					take([...sees.lines, ...hailo.lines, ...shown.lines], false);
 					// By the Raspberry Pi's clock alone: this machine's may differ.
 					const spoke = Math.max(sees.lines.at(-1)?.at ?? 0, still.lines.at(-1)?.at ?? 0);
 					if (foundInThisRun(records) && link.clock.value - spoke < LIVE_MS) stayLive();

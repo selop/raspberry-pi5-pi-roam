@@ -213,9 +213,9 @@ export function serveMonitor(host: FacetHost<PiRoamPrincipal>): void {
 				const { host, services } = settings();
 				if (services.length === 0) return { lines: [] };
 				const printed = await runFor(host, historyCommand(services, prefix, limit), ctx);
-				// With a search journalctl prints the newest first.
+				// With a search journalctl prints the newest first: turned round, so that lines of one millisecond keep their order.
 				const lines = printed.split("\n").flatMap((json) => logLine(json) ?? []);
-				return { lines: lines.sort((a, b) => a.at - b.at) };
+				return { lines: lines.reverse().sort((a, b) => a.at - b.at) };
 			},
 			run: async ({ command }, ctx) => ({ stdout: await runFor(settings().host, command, ctx) }),
 		};

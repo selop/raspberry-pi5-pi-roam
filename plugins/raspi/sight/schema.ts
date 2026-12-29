@@ -1,4 +1,5 @@
-// What a camera program says about its frames, as the plugins hold it: text and numbers only, never a picture.
+// What a camera program says about its frames, as the plugins hold it: text, numbers and a coarse preview, never the
+// camera's own picture.
 import {
 	arr,
 	bool,
@@ -59,6 +60,10 @@ export const Result = union([
 ]);
 export type Result = Static<typeof Result>;
 
+/** A frame in a few big pixels, row by row from the top left: three hex digits each, red, green and blue. */
+export const Preview = obj({ columns: int(), rows: int(), pixels: str() });
+export type Preview = Static<typeof Preview>;
+
 /** A line the program said about a frame, `secs` seconds after it. */
 export const Say = obj({ t: num(), text: str(), secs: num() });
 export type Say = Static<typeof Say>;
@@ -74,8 +79,8 @@ export const About = obj({
 });
 export type About = Static<typeof About>;
 
-/** A described frame; `result` is `null` when what was found in it isn't known. */
-export const Frame = obj({ t: num(), result: orNull(Result), abouts: arr(About) });
+/** A described frame; `result` is `null` when what was found in it isn't known, `preview` when it has none. */
+export const Frame = obj({ t: num(), result: orNull(Result), preview: orNull(Preview), abouts: arr(About) });
 export type Frame = Static<typeof Frame>;
 
 /** One start to end of a source (a live view, a photo): times are the Raspberry Pi's, in epoch ms. */
@@ -106,6 +111,8 @@ export const Sight = obj({
 	live: bool(),
 	/** The newest result. */
 	newest: orNull(obj({ t: num(), source: str(), result: Result })),
+	/** The newest preview of the run `newest` is from; `null` when its program prints none. */
+	preview: orNull(Preview),
 	/** The newest first. */
 	sessions: arr(Session),
 	/** What the program last said it loaded onto the chip; `null` when it unloaded or never said. */

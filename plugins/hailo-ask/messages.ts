@@ -16,7 +16,7 @@ export const messages = askPlugin.messages({
 		answers: "Answers",
 		none: "Nobody asked anything yet.",
 		noPictures:
-			"Only words leave the Raspberry Pi: no camera picture does. A small model answers, and it can be wrong.",
+			"You get words: the camera's own picture stays on the Raspberry Pi. A small model answers, and it can be wrong.",
 		notRunning: "The camera program isn't running: turn on a use case first.",
 		noProgram: "The starter's camera program isn't installed on this Raspberry Pi. It is what answers.",
 		noVlm: "The camera program runs without a vision model, so it can't answer. Install it again with --vlm and the model's file.",
@@ -44,7 +44,7 @@ export const messages = askPlugin.messages({
 		answers: "Antworten",
 		none: "Es hat noch niemand etwas gefragt.",
 		noPictures:
-			"Nur Worte verlassen den Raspberry Pi, kein Kamerabild. Ein kleines Modell antwortet, und es kann sich irren.",
+			"Du bekommst Worte: Das Bild der Kamera bleibt auf dem Raspberry Pi. Ein kleines Modell antwortet, und es kann sich irren.",
 		notRunning: "Das Kameraprogramm läuft nicht: Schalte zuerst einen Anwendungsfall ein.",
 		noProgram:
 			"Das Kameraprogramm aus starter/ ist auf diesem Raspberry Pi nicht installiert. Es gibt die Antworten.",

@@ -3,7 +3,7 @@
 	"name": "selop.hailo-segmentation",
 	"version": "0.1.0",
 	"title": "Instance segmentation",
-	"description": "The outline of each thing in front of a Raspberry Pi's camera, live, two of a kind apart. Runs on the Hailo chip of an AI HAT+; never shows a picture.",
+	"description": "The outline of each thing in front of a Raspberry Pi's camera, live, two of a kind apart. Runs on the Hailo chip of an AI HAT+; of the picture, only a preview in big pixels.",
 	"icon": "shapes",
 	"requires": ["selop.raspi"],
 	"default": "off"

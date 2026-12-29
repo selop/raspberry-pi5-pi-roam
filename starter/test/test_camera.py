@@ -57,5 +57,13 @@ class Asking(unittest.TestCase):
             self.assertFalse(os.path.exists(path))
 
 
+class Preview(unittest.TestCase):
+    def test_noise_is_no_news_and_something_moving_is(self):
+        plain = "777" * 576
+        self.assertFalse(camera.repainted(plain, "878" * 576))
+        self.assertFalse(camera.repainted(plain, "fff" * 2 + "777" * 574))
+        self.assertTrue(camera.repainted(plain, "fff" * 3 + "777" * 573))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -7,9 +7,12 @@ import {
 	isFor,
 	loadedOf,
 	newestOf,
+	previewNow,
+	previewOf,
 	recordOf,
 	type SeesRecord,
 	sessionsOf,
+	withPreviews,
 	withRecords,
 } from "../sight/records.ts";
 import { lineOf, records } from "./sight-sample.ts";
@@ -152,6 +155,38 @@ describe("keeping records", () => {
 		const lying = sessionsOf(kept).find(({ source }) => source === "watch")!.described[1]!.result;
 		assert.equal(lying?.kind === "boxes" && lying.things.length, 2);
 		assert.equal(newestOf(kept)!.t, 100_999);
+	});
+});
+
+describe("a preview", () => {
+	const line = (t: number, over = {}) => ({
+		text: `[PREVIEW] ${JSON.stringify({ src: "watch", t, columns: 2, rows: 1, pixels: "f00abc", ...over })}`,
+	});
+
+	it("is skipped when its shape is off", () => {
+		assert.deepEqual(previewOf(line(1))?.preview, { columns: 2, rows: 1, pixels: "f00abc" });
+		for (const over of [
+			{ rows: 2 },
+			{ pixels: "f00abz" },
+			{ src: "" },
+			{ columns: 5000, pixels: "f00".repeat(5000) },
+		])
+			assert.equal(previewOf(line(1, over)), undefined, JSON.stringify(over));
+	});
+
+	it("shows under its own run's result, and stays with the frame it was described in", () => {
+		const taken = (t: number, pixels: string) => previewOf(line(t, { pixels }))!;
+		const later = Array.from({ length: 100 }, (_, n) => taken(79_000 + n, "222222"));
+		const previews = withPreviews([], [taken(1000, "000000"), taken(60_500, "111111"), ...later], ALL);
+		assert.equal(previews.length, 41);
+		assert.equal(previewNow(ALL, previews)?.pixels, "222222");
+		const [watch] = sessionsOf(ALL, previews);
+		assert.deepEqual(
+			watch!.described.map(({ preview }) => preview?.pixels),
+			[undefined, "111111"],
+		);
+		const again = withRecords(ALL, [{ kind: "start", source: "watch", t: 78_500, cursor: "again" }]);
+		assert.equal(previewNow(again, later), null, "another run's");
 	});
 });
 

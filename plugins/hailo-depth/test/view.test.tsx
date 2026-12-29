@@ -22,7 +22,9 @@ it("draws what was found", async () => {
 	const lines = [RESULT, other].map((found, at) =>
 		journalLine(t + at, lineOf({ src: "camera", t: t + at, ...found })),
 	);
-	folder = await fakeSsh({ answers: { SEES: lines.join("\n"), "0x1e60": "" } });
+	const seen = { src: "camera", t, columns: 2, rows: 1, pixels: "f00abc" };
+	const preview = journalLine(t, `[PREVIEW] ${JSON.stringify(seen)}`);
+	folder = await fakeSsh({ answers: { SEES: lines.join("\n"), PREVIEW: preview, "0x1e60": "" } });
 	const page = await componentPage({ as: "owner" });
 	const input = { host: "pi@raspi", services: [{ name: "my-app", user: true }] };
 	const pi = await page.make(PiKind, { name: "Pi", input });
@@ -32,4 +34,7 @@ it("draws what was found", async () => {
 		[...map.querySelectorAll("rect")].map((cell) => cell.getAttribute("opacity")),
 		["1", "0"],
 	);
+	await page.screen.findByText(/A preview of 2 × 1 pixels/);
+	const pixels = map.querySelector("canvas")!.getContext("2d")!.getImageData(0, 0, 2, 1).data;
+	assert.deepEqual([...pixels], [255, 0, 0, 255, 170, 187, 204, 255]);
 });

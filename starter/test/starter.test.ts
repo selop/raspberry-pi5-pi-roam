@@ -4,7 +4,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { isFor, recordOf, sessionsOf, withRecords } from "../../plugins/raspi/sight/records.ts";
+import { isFor, previewOf, recordOf, sessionsOf, withRecords } from "../../plugins/raspi/sight/records.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const read = (path: string) => readFileSync(`${ROOT}/${path}`, "utf8");
@@ -23,13 +23,16 @@ it("the camera program prints records each use case's plugin draws", () => {
 	assert.equal(status, 0, stderr);
 	const lines = stderr.trim().split("\n");
 	const records = lines.flatMap((text, at) => recordOf({ text, cursor: String(at) }) ?? []);
-	assert.equal(records.length, lines.length, "every line is a record");
+	const previews = lines.flatMap((text) => previewOf({ text }) ?? []);
+	assert.equal(records.length + previews.length, lines.length, "every line is a record");
+	assert.ok(previews.length > 0);
 	const labels = { boxes: ["couch", "dog"], poses: ["person"], masks: ["couch", "dog"], depth: [] };
 	for (const use of ["boxes", "poses", "masks", "depth"] as const) {
-		const [session] = sessionsOf(withRecords([], records.filter(isFor(use))));
+		const [session] = sessionsOf(withRecords([], records.filter(isFor(use))), previews);
 		assert.deepEqual([session!.labels.toSorted(), session!.end !== null], [labels[use], true], use);
 		assert.match(session!.described[0]!.abouts[0]!.text, /--pretend/);
 		assert.equal(session!.described[0]!.result?.kind, use);
+		assert.ok(session!.described[0]!.preview, "the described frame's preview");
 	}
 });
 

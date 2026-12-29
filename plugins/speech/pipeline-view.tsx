@@ -2,14 +2,18 @@
 // turns before, any of which can be looked at again.
 import { Button } from "@earendil-works/elanor-react";
 import { NeurologyIcon, type ThingViewProps, useMessages } from "@earendil-works/pi-roam/v1/web";
-import { type ReactNode, useEffect, useState } from "react";
+import { type CSSProperties, type ReactNode, useRef, useState } from "react";
+import { Glide } from "./clock.ts";
 import type { PipelineKind } from "./contract.ts";
+import { Frames, useDraw } from "./frames.tsx";
 import { HeardIcon, MicIcon, SpeakerIcon, VoiceIcon } from "./icons.tsx";
 import { messages } from "./messages.ts";
 import styles from "./pipeline-view.module.css";
-import type { Sentence, Turn } from "./schema.ts";
-import { barsOf, isSaid, median, STAGES, type Stage, saidOf, spanOf, waitOf } from "./stages.ts";
-import { Wave } from "./wave.tsx";
+import { BIN_MS, type Sentence, STAGES, type Stage, type Turn } from "./schema.ts";
+import { StageView } from "./stage-view.tsx";
+import { type Bar, barsOf, isSaid, median, type Span, saidOf, spanOf, waitOf } from "./stages.ts";
+import { type Shown, Wave, WholeWave } from "./wave.tsx";
+import { paceOf } from "./words.ts";
 
 export const PIPELINE_READ = ["now", "past"] as const;
 
@@ -17,8 +21,6 @@ type Props = ThingViewProps<typeof PipelineKind, typeof PIPELINE_READ>;
 
 /** How much of the sound a stage's own picture shows while the turn runs; then it shows all of it. */
 const RECENT_MS = 4000;
-/** How often a running turn's clocks move. */
-const TICK_MS = 100;
 
 const ICONS = { mic: MicIcon, stt: HeardIcon, think: NeurologyIcon, tts: VoiceIcon, speaker: SpeakerIcon };
 
@@ -30,7 +32,6 @@ export function PipelineScreen({ held }: Props) {
 	const earlier = past.find(({ start }) => start === picked);
 	const turn = earlier ?? now.turn;
 	const live = now.live && earlier === undefined;
-	const at = usePiTime(turn?.end ?? turn?.last ?? 0, live);
 	if (!now.ready) return <p className={styles.quiet}>{t("loading")}</p>;
 	// The two arrive one after the other: for a moment the newest turn may be among the earlier ones too.
 	const { turn: newest } = now;
@@ -41,7 +42,7 @@ export function PipelineScreen({ held }: Props) {
 			{turn === null ? (
 				<p className={styles.quiet}>{t("nothing")}</p>
 			) : (
-				<>
+				<Frames live={live} turn={turn}>
 					<header className={styles.head}>
 						<p>
 							<strong className={styles.status} data-live={live ? "" : undefined}>
@@ -57,12 +58,13 @@ export function PipelineScreen({ held }: Props) {
 					</header>
 					<ol aria-label={t("stages")} className={styles.stages}>
 						{STAGES.map((stage) => (
-							<StageCard at={at} key={stage} live={live} stage={stage} turn={turn} />
+							<StageCard key={stage} live={live} stage={stage} turn={turn} />
 						))}
 					</ol>
+					<StageView key={turn.start} live={live} pace={paceOf(turns)} turn={turn} />
 					<Wait past={past} turn={turn} />
-					<Timeline at={at} live={live} turn={turn} />
-				</>
+					<Timeline live={live} turn={turn} />
+				</Frames>
 			)}
 			{turns.length < 2 ? null : (
 				<section aria-label={t("turns")}>
@@ -85,22 +87,6 @@ export function PipelineScreen({ held }: Props) {
 	);
 }
 
-/** The Raspberry Pi's clock while a turn runs: its newest record's time and what passed here since. Never backwards. */
-function usePiTime(last: number, live: boolean): number {
-	const [time, setTime] = useState(last);
-	useEffect(() => {
-		if (!live) return;
-		const got = performance.now();
-		const timer = setInterval(() => {
-			const here = last + performance.now() - got;
-			// Another turn, shown before, may have been later.
-			setTime((before) => (before - here > 5000 ? here : Math.max(before, here)));
-		}, TICK_MS);
-		return () => clearInterval(timer);
-	}, [last, live]);
-	return live && time - last < 5000 ? Math.max(time, last) : last;
-}
-
 function useSeconds(): (ms: number) => string {
 	const { t, locale } = useMessages(messages);
 	return (ms) =>
@@ -120,13 +106,25 @@ function About({ turn, live }: { readonly turn: Turn; readonly live: boolean }) 
 	return <span className={styles.quiet}>{facts.filter(Boolean).join(" · ")}</span>;
 }
 
-type StageProps = { readonly turn: Turn; readonly stage: Stage; readonly at: number; readonly live: boolean };
+type StageProps = { readonly turn: Turn; readonly stage: Stage; readonly live: boolean };
 
-function StageCard({ turn, stage, at, live }: StageProps) {
-	const { t } = useMessages(messages);
+/** How long a stage has worked, counted on while it does. */
+function Lasted({ span: { from, to } }: { readonly span: Span }) {
 	const seconds = useSeconds();
+	const shown = useRef<HTMLElement>(null);
+	useDraw((at) => {
+		const text = seconds(Math.min(to ?? at, Math.max(at, from)) - from);
+		if (shown.current !== null && shown.current.textContent !== text) shown.current.textContent = text;
+	});
+	return <strong ref={shown} />;
+}
+
+function StageCard({ turn, stage, live }: StageProps) {
+	const { t } = useMessages(messages);
 	const span = spanOf(turn, stage);
-	const state = span === null ? "waiting" : span.to === null && live ? "working" : "done";
+	const failures = turn.failed.filter((each) => each.stage === stage);
+	const working = span !== null && span.to === null && live;
+	const state = failures.length > 0 ? "failed" : span === null ? "waiting" : working ? "working" : "done";
 	const Icon = ICONS[stage];
 	return (
 		<li aria-label={t(stage)} className={styles.stage} data-stage={stage} data-state={state}>
@@ -136,9 +134,14 @@ function StageCard({ turn, stage, at, live }: StageProps) {
 			</h2>
 			<p className={styles.facts}>
 				<span className={styles.quiet}>{byWhat(turn, stage) ?? t(state)}</span>
-				<strong>{span === null ? null : seconds((span.to ?? at) - span.from)}</strong>
+				{span === null ? null : <Lasted span={span} />}
 			</p>
-			<Work at={at} live={live} stage={stage} turn={turn} />
+			{failures.length === 0 ? null : (
+				<p className={styles.bad} role="alert">
+					{[...new Set(failures.map(({ text }) => text || t("failed")))].join(" · ")}
+				</p>
+			)}
+			<Work live={live} stage={stage} turn={turn} />
 		</li>
 	);
 }
@@ -150,24 +153,45 @@ function byWhat({ engine, sentences, output }: Turn, stage: Stage): string | nul
 	return stage === "tts" ? (sentences.findLast((each) => each.engine !== null)?.engine ?? null) : null;
 }
 
+/** The part of a sound its stage's card shows: the last seconds up to now or to its end, then all of it. */
+function shownOf(loudness: Turn["mic"], end: number | null, live: boolean): (at: number) => Shown {
+	return (at) => {
+		const to = Math.min(at, end ?? at);
+		if (live || loudness === null) return { from: to - RECENT_MS, to, key: "recent" };
+		return { from: loudness.from, to: end ?? loudness.from + loudness.values.length * BIN_MS, key: "all" };
+	};
+}
+
 /** What a stage works on. */
-function Work({ turn, stage, at, live }: StageProps): ReactNode {
+function Work({ turn, stage, live }: StageProps): ReactNode {
 	const { t } = useMessages(messages);
 	switch (stage) {
-		case "mic": {
-			const until = live && turn.paused === null ? at : (turn.paused ?? at);
+		case "mic":
 			return (
 				<>
-					<Wave from={live ? until - RECENT_MS : (turn.mic?.from ?? until)} loudness={turn.mic} to={until} />
+					<Wave loudness={turn.mic} shown={shownOf(turn.mic, turn.paused ?? turn.end, live)} />
 					{turn.endedBy === null ? null : <p className={styles.quiet}>{t("endedBy", turn.endedBy)}</p>}
 				</>
 			);
-		}
 		case "stt":
-			if (turn.words !== "") return <p data-partial={turn.heard === null ? "" : undefined}>{turn.words}</p>;
+			if (turn.words !== "") {
+				return (
+					<p className={styles.words} data-partial={turn.heard === null ? "" : undefined} title={turn.words}>
+						{turn.words}
+					</p>
+				);
+			}
 			return turn.heard === null ? null : <p className={styles.quiet}>{t("noWords")}</p>;
 		case "think":
-			return null;
+			return turn.doing.length === 0 ? null : (
+				<ul className={styles.sentences}>
+					{turn.doing.slice(-4).map(({ t: at, text }) => (
+						<li data-made="" key={`${at} ${text}`} title={text}>
+							{text}
+						</li>
+					))}
+				</ul>
+			);
 		case "tts": {
 			const { sentences } = turn;
 			const mine = sentences.filter(({ make }) => make !== null);
@@ -186,21 +210,8 @@ function Work({ turn, stage, at, live }: StageProps): ReactNode {
 				</>
 			);
 		}
-		case "speaker": {
-			const sounding = turn.sentences.findLast(({ play }) => play !== null);
-			const ended = sounding?.played ?? turn.end ?? at;
-			const until = live && sounding?.played === null ? at : ended;
-			return (
-				<>
-					<Wave
-						from={live ? until - RECENT_MS : (turn.speaker?.from ?? until)}
-						loudness={turn.speaker}
-						to={until}
-					/>
-					{sounding === undefined ? null : <p>{sounding.text}</p>}
-				</>
-			);
-		}
+		case "speaker":
+			return <Wave loudness={turn.speaker} shown={shownOf(turn.speaker, turn.end, live)} />;
 	}
 }
 
@@ -210,68 +221,96 @@ const isMade = ({ made, played }: Sentence) => made !== null || played !== null;
 function Wait({ turn, past }: { readonly turn: Turn; readonly past: readonly Turn[] }) {
 	const { t, locale } = useMessages(messages);
 	const wait = waitOf(turn);
-	if (wait === null) return null;
+	// Its line is there from the start: what is below must not move when the answer begins.
+	if (wait === null) return <p aria-hidden="true">{"\u00a0"}</p>;
 	const said = (ms: number) =>
 		(ms / 1000).toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 	const others = past.filter((each) => each !== turn).flatMap((each) => waitOf(each) ?? []);
 	const usual = median(others);
 	return (
-		<p>
+		<p className={styles.wait}>
 			<strong>{t("wait", said(wait))}</strong>{" "}
 			{usual === null ? null : <span className={styles.quiet}>{t("usual", said(usual), others.length)}</span>}
 		</p>
 	);
 }
 
+/** What the thinking did, in a line. */
+const workedOn = ({ doing }: Turn) => doing.map(({ text }) => text).join(", ");
+
+/** The recording in two: while they spoke, and the quiet after it that had to say they were done. */
+function listened({ spoken }: Turn, { from, to }: Span, more: string): Bar[] {
+	if (spoken === null || spoken <= from) return [{ from, to, text: "", filler: false }];
+	return [
+		{ from, to: spoken, text: "", filler: false },
+		{ from: spoken, to, text: more, filler: true },
+	];
+}
+
+/** A place on the axis, in ms since the turn began; the CSS sets it against the axis's length (`--whole`). */
+const placed = (from: number, to = from) => ({ "--from": from, "--to": to }) as CSSProperties;
+/** Where a bar ends that is still growing: far off, since nothing after now is shown. */
+const OPEN_MS = 3_600_000;
+
 /** The turn on a time axis: a lane per stage, a bar while it worked, loudness where there is sound. */
-function Timeline({ turn, at, live }: { readonly turn: Turn; readonly at: number; readonly live: boolean }) {
+function Timeline({ turn, live }: { readonly turn: Turn; readonly live: boolean }) {
 	const { t } = useMessages(messages);
 	const seconds = useSeconds();
 	const { start } = turn;
-	const end = Math.max(turn.end ?? at, start + 1000);
+	const lasted = Math.max((turn.end ?? turn.last) - start, 1000);
 	// A running turn grows into its axis in steps, so that the bars don't shrink all the time.
-	const whole = live ? Math.ceil((end - start) / 5000) * 5000 : end - start;
-	const place = (from: number, to: number) => ({
-		insetInlineStart: `${(Math.max(from - start, 0) / whole) * 100}%`,
-		width: `${(Math.max(to - Math.max(from, start), 0) / whole) * 100}%`,
+	const whole = live ? Math.ceil((lasted + 500) / 5000) * 5000 : lasted;
+	const lanes = useRef<HTMLDivElement>(null);
+	const [axis] = useState(() => new Glide());
+	useDraw((at, passed) => {
+		lanes.current?.style.setProperty("--whole", axis.to(whole, `${whole}`, passed).toFixed(1));
+		lanes.current?.style.setProperty("--at", (at - start).toFixed(1));
 	});
 	const every = TICKS_S.find((step) => whole / 1000 / step <= 10) ?? 60;
 	const ticks = Array.from({ length: Math.floor(whole / 1000 / every) + 1 }, (_, n) => n * every);
 	return (
 		<section aria-label={t("timeline")}>
 			<h2 className={styles.title}>{t("timeline")}</h2>
-			<div className={styles.lanes}>
+			<div className={styles.lanes} data-live={live ? "" : undefined} ref={lanes}>
 				{STAGES.map((stage) => {
 					const span = spanOf(turn, stage);
 					const bars =
 						stage === "tts" || stage === "speaker"
-							? barsOf(turn, stage).map((bar) => ({ ...bar, to: bar.to ?? end }))
+							? barsOf(turn, stage)
 							: span === null
 								? []
-								: [
-										{
-											from: span.from,
-											to: span.to ?? end,
-											text: stage === "stt" ? turn.words : "",
-											filler: false,
-										},
-									];
+								: stage === "mic"
+									? listened(turn, span, t("moreWords"))
+									: [{ ...span, text: stage === "stt" ? turn.words : workedOn(turn), filler: false }];
 					const loudness = stage === "mic" ? turn.mic : stage === "speaker" ? turn.speaker : null;
 					return (
 						<div className={styles.lane} data-stage={stage} key={stage}>
 							<span className={styles.quiet}>{t(stage)}</span>
 							<div className={styles.track}>
-								{bars.map(({ from, to, text, filler }) => (
-									<span
-										className={styles.bar}
-										data-filler={filler ? "" : undefined}
-										key={`${from} ${text}`}
-										style={place(from, to)}
-										title={[text, seconds(to - from)].filter(Boolean).join(" · ")}
-									/>
-								))}
-								{loudness === null ? null : <Wave from={start} loudness={loudness} to={start + whole} />}
-								{live ? <i style={{ insetInlineStart: `${((at - start) / whole) * 100}%` }} /> : null}
+								<div className={styles.sofar}>
+									{bars.map(({ from, to, text, filler }, n) => (
+										<span
+											className={styles.bar}
+											data-filler={filler ? "" : undefined}
+											// biome-ignore lint/suspicious/noArrayIndexKey: a turn's bars only ever get more
+											key={n}
+											style={placed(from - start, (to ?? from + OPEN_MS) - start)}
+											title={[text, to === null ? "" : seconds(to - from)].filter(Boolean).join(" · ")}
+										/>
+									))}
+									{loudness === null ? null : (
+										<div
+											className={styles.sound}
+											style={placed(
+												loudness.from - start,
+												loudness.from - start + loudness.values.length * BIN_MS,
+											)}
+										>
+											<WholeWave loudness={loudness} />
+										</div>
+									)}
+								</div>
+								<i />
 							</div>
 						</div>
 					);
@@ -280,7 +319,7 @@ function Timeline({ turn, at, live }: { readonly turn: Turn; readonly at: number
 					<span />
 					<div className={styles.axis}>
 						{ticks.map((tick) => (
-							<span key={tick} style={{ insetInlineStart: `${((tick * 1000) / whole) * 100}%` }}>
+							<span key={tick} style={placed(tick * 1000)}>
 								{tick}
 							</span>
 						))}

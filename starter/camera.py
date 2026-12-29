@@ -8,9 +8,10 @@ It looks through the camera twice a second and does one or more of four things o
     segmentation   the outline of each thing              YOLOv5-seg
     depth          how far everything is                  SC-DepthV3
 
-Each result is one `[SEES] {json}` line (docs/records.md). Frames stay in memory: none is saved, sent or logged. Make it
-yours: `look` is where the frames go by, and models.py turns what the chip answers into things. With a vision model it also
-answers questions about what it sees now: see `Questions`.
+Each result is one `[SEES] {json}` line (docs/records.md). Frames stay in memory: what leaves it is a preview of 32 x 18
+pixels in the log, for the plugins to draw under the results; --no-preview keeps that back too. Make it
+yours: `look` is where the frames go by, and models.py turns what the chip answers into things. With a vision model it
+also answers questions about what it sees now: see `Questions`.
 
     camera.py                                    detection
     camera.py --task pose,depth                  two at once, sharing the chip
@@ -38,6 +39,10 @@ SWUNG = 0.06                # a body point this much,
 DEEPER = 16                 # a depth map this much on average, of 0 to 255,
 WEAK = 0.55                 # or something coming or going that is surer than this: weaker ones flicker
 FRAME_WAIT = 10             # seconds without a frame after which the camera counts as stuck: the service starts again
+PREVIEW = (32, 18)          # width and height of the preview,
+PREVIEW_EVERY = 1.0         # the fewest seconds between two of them,
+SHADE = 2                   # and what is news in one: a colour this many of its 16 steps off,
+PATCH = 3                   # in this many of its pixels
 QUESTION = "Describe what you see in one short sentence."
 
 
@@ -146,6 +151,11 @@ class Real:
                            "Raspberry Pi and check its ribbon cable at both ends.") from None
         return picture[:, :, ::-1]   # picamera2's RGB888 has blue first in memory
 
+    def preview(self, frame) -> str:
+        columns, rows = PREVIEW
+        blocks = frame.reshape(rows, FRAME[1] // rows, columns, FRAME[0] // columns, 3).mean(axis=(1, 3))
+        return "".join(f"{round(value / 17):x}" for value in blocks.ravel().tolist())
+
     def run(self, task: str, frame) -> dict:
         return self.models[task].run(frame)
 
@@ -177,6 +187,37 @@ class Pretend:
 
     def frame(self) -> float:
         return time.monotonic()
+
+    def preview(self, now: float) -> str:
+        columns, rows = PREVIEW
+        dog = self.run("detection", now)["things"][0]["box"][0]
+        points = self.run("pose", now)["things"][0]["points"]
+        limbs = [(points[a], points[b]) for a, b in ((5, 7), (7, 9), (6, 8), (8, 10), (11, 15), (12, 16))]
+
+        def beside(x, y, one, other) -> float:
+            """How far a place is from the line between two points, in shares of the picture's height."""
+            (ax, ay), (bx, by) = ((px * 16 / 9, py) for px, py, _ in (one, other))
+            x, (dx, dy) = x * 16 / 9, (bx - ax, by - ay)
+            along = min(max(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy), 0), 1)
+            return math.hypot(x - ax - along * dx, y - ay - along * dy)
+
+        def colour(x: float, y: float) -> str:
+            if math.hypot((x - 0.7) * 16 / 9, y - 0.18) < 0.08:
+                return "da8"                                     # a face
+            if 0.64 < x < 0.76 and 0.28 < y < 0.62:
+                return "47b"                                     # a jumper
+            if any(beside(x, y, *limb) < 0.04 for limb in limbs[:4]):
+                return "47b"
+            if any(beside(x, y, *limb) < 0.045 for limb in limbs[4:]):
+                return "335"
+            if math.hypot((x - dog - 0.11) / 0.11, (y - 0.71) / 0.16) < 1:
+                return "b73"
+            if 0.02 < x < 0.52 and 0.4 < y < 0.9:
+                return "855" if y < 0.62 else "966"              # a couch
+            if 0.1 < x < 0.32 and 0.06 < y < 0.3:
+                return "9ce"                                     # a window
+            return "ba9" if y < 0.72 else "654"                  # wall and floor
+        return "".join(colour((c + 0.5) / columns, (r + 0.5) / rows) for r in range(rows) for c in range(columns))
 
     def run(self, task: str, now: float) -> dict:
         dog = 0.3 + 0.25 * math.sin(now / 4)
@@ -244,6 +285,12 @@ def changed(before: dict, now: dict) -> bool:
     return any(thing["score"] >= WEAK for thing in left)
 
 
+def repainted(before: str, now: str) -> bool:
+    """Whether a preview looks different; a camera's noise moves a colour by one step."""
+    off = {at // 3 for at, (a, b) in enumerate(zip(before, now)) if abs(int(a, 16) - int(b, 16)) >= SHADE}
+    return len(off) >= PATCH
+
+
 def say_to(eyes, frame, prompt: str, most: int) -> tuple[str, dict]:
     """What the vision model says, and how long it took in milliseconds: to its first word, and in all."""
     started, first, words = time.monotonic(), None, []
@@ -265,19 +312,28 @@ def answer(eyes, frame, taken: int, ask: str, question: str) -> None:
     sees("answer", frame=taken, ask=ask, question=question, text=text, ms=ms)
 
 
-def look(eyes, tasks: list[str], questions: Questions, stop: threading.Event, seconds: float, describe_every: float) -> None:
+def look(eyes, tasks: list[str], questions: Questions, stop: threading.Event, seconds: float, describe_every: float,
+         preview: bool = True) -> None:
     """Looks until `stop`, or for `seconds` (0: on and on)."""
     begun = time.monotonic()
     described = -math.inf
     said: dict[str, dict] = {}              # the last result said of each task
     spoke = begun
     asked = None                            # a question for the next frame
+    painted, shown = None, -math.inf        # the last preview said, and when
     sees("start")
     try:
         while not stop.is_set() and (seconds == 0 or time.monotonic() - begun < seconds):
             looked = time.monotonic()
             frame, taken = eyes.frame(), now_ms()
             due = eyes.vlm and looked - described >= describe_every
+            # Before the results of the same frame: the plugins draw them on it.
+            if preview and (due or asked or looked - shown >= PREVIEW_EVERY - EVERY / 2):
+                pixels = eyes.preview(frame)
+                if due or asked or painted is None or repainted(painted, pixels):
+                    painted, shown = pixels, looked
+                    log("[PREVIEW] " + json.dumps({"src": SOURCE, "t": taken, "columns": PREVIEW[0], "rows": PREVIEW[1],
+                                                   "pixels": pixels}, separators=(",", ":")))
             for task in tasks:
                 result = eyes.run(task, frame)
                 # Results of a frame with words are always said: the plugins show them beside the words.
@@ -316,6 +372,7 @@ def main() -> int:
     parser.add_argument("--vlm", metavar="HEF", help="a vision model, for descriptions and answers")
     parser.add_argument("--describe-every", type=float, default=30, metavar="SECONDS")
     parser.add_argument("--min-score", type=float, default=0.45)
+    parser.add_argument("--no-preview", action="store_true", help="results only, no coarse picture under them")
     parser.add_argument("--seconds", type=float, default=0, help="stop after this long (0: never)")
     args = parser.parse_args()
     stop = threading.Event()
@@ -337,7 +394,8 @@ def main() -> int:
             return 1
     questions = Questions()
     try:
-        look(eyes, args.task, questions, stop, args.seconds, args.describe_every)
+        look(eyes, args.task, questions, stop, args.seconds, args.describe_every,
+             not args.no_preview)
     except NotReady as why:
         log(str(why))
         return 1

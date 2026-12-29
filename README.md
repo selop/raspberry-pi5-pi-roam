@@ -47,9 +47,9 @@ Agents can read all of it and restart a service.
 
 ![The monitor: CPU, memory and a rising temperature that raises an alarm, the services and their log](plugins/raspi/demo.webp)
 
-**The use cases**: the four that [hailo-apps](https://github.com/hailo-ai/hailo-apps) puts first, one plugin each, live and as
-numbers and text only, never as a picture. Each also shows what a vision model said, how long each step took, and whether the chip
-works, step by step from the HAT to HailoRT. Any program can feed them: [the records](docs/records.md).
+**The use cases**: the four that [hailo-apps](https://github.com/hailo-ai/hailo-apps) puts first, one plugin each, live, drawn
+on a preview in big pixels: the camera's own picture stays on the Raspberry Pi. Each also shows what a vision model said, how long
+each step took, and whether the chip works, step by step from the HAT to HailoRT. Any program can feed them: [the records](docs/records.md).
 
 | Plugin | Shows |
 | --- | --- |
@@ -63,7 +63,7 @@ moment. Your agents can ask too. [More](plugins/hailo-ask/README.md).
 
 ![Two typed questions about a dog, each answered in a sentence](plugins/hailo-ask/demo.webp)
 
-**Speech pipeline** (`selop.speech`): a voice assistant at work, live, from the microphone through speech to text, the thinking and text
+**Speech Pipeline** (`selop.speech`): a voice assistant at work, live, from the microphone through speech to text, the thinking and text
 to speech to the speaker, with how long each took. Loudness and text only, never sound. Your own assistant feeds it: [the
 records](docs/speech-records.md). [More](plugins/speech/README.md).
 

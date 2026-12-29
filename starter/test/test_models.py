@@ -7,6 +7,7 @@ import unittest
 import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import camera  # noqa: E402
 import models  # noqa: E402
 
 SIZE = np.array([640, 360], np.float32)   # a 16:9 frame in the top of the 640 square
@@ -68,6 +69,12 @@ class Models(unittest.TestCase):
         cells = bytes.fromhex(depth["cells"])
         self.assertEqual((depth["columns"], depth["rows"], len(cells)), (32, 18, 32 * 18))
         self.assertEqual((cells[0], cells[31]), (0, 255))
+
+    def test_a_preview_is_the_frame_in_blocks(self):
+        frame = np.zeros((360, 640, 3), np.uint8)
+        frame[:20, 20:40] = (255, 170, 0)                       # the second pixel of the first row
+        pixels = camera.Real.preview(None, frame)
+        self.assertEqual((len(pixels), pixels[:9]), (32 * 18 * 3, "000fa0000"))
 
     def test_overlapping_boxes_are_one(self):
         boxes = np.array([[0, 0, 10, 10], [1, 0, 11, 10], [50, 50, 60, 60]], np.float32)

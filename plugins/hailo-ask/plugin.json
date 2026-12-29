@@ -3,7 +3,7 @@
 	"name": "selop.hailo-ask",
 	"version": "0.1.0",
 	"title": "Ask the camera",
-	"description": "Ask a Raspberry Pi's camera something in your own words, and a vision model on the Hailo chip answers from what it sees that moment. Your agents can ask too. Runs on an AI HAT+ 2; only words leave the Raspberry Pi, never a picture.",
+	"description": "Ask a Raspberry Pi's camera something in your own words, and a vision model on the Hailo chip answers from what it sees that moment. Your agents can ask too. Runs on an AI HAT+ 2; the camera's own picture stays on the Raspberry Pi.",
 	"icon": "forum",
 	"requires": ["selop.raspi"],
 	"default": "off"

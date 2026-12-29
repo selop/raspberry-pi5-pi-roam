@@ -1,7 +1,8 @@
 # Ask the camera
 
 Type a question ("Is the window open?") and a vision model on the Hailo chip answers it from what the camera sees that moment. Your agents
-can ask too. Only words leave the Raspberry Pi, never a picture.
+can ask too. The camera's picture stays on the Raspberry Pi: you get words. (The camera program's log also holds a
+preview of 32 × 18 pixels for the other plugins; `--no-preview` leaves it out.)
 
 ![Two typed questions about a dog, each answered in a sentence](demo.webp)
 
