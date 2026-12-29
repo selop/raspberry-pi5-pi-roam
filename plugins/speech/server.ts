@@ -6,6 +6,7 @@ import {
 	callerKeyOf,
 	defineFacet,
 	forbidden,
+	invalid,
 	nul,
 	reportError,
 	union,
@@ -19,6 +20,7 @@ import { readsLog } from "../raspi/reads-log.ts";
 import { PipelineId, PipelineKind } from "./contract.ts";
 import { messages } from "./messages.ts";
 import { speechPlugin } from "./plugin.ts";
+import { NOBODY, pressCommand } from "./press.ts";
 import { RECORDS_MAX, recordOf, TALKS, type TalksRecord, turnsOf, withRecords } from "./records.ts";
 import { Now, Turn } from "./schema.ts";
 
@@ -101,10 +103,21 @@ export default defineFacet((host) => {
 
 	thingServer(host, PipelineKind, {
 		values: [OnPi],
-		implement: ({ thing: pipeline, self }) => ({
-			now: () => self.get(Talk, { pipeline }).now,
-			past: () => self.get(Talk, { pipeline }).past,
-		}),
+		implement: ({ thing: pipeline, self }) => {
+			const on = OnPi.at(self, pipeline);
+			return {
+				now: () => self.get(Talk, { pipeline }).now,
+				past: () => self.get(Talk, { pipeline }).past,
+				talk: async ({ on: listen }, ctx) => {
+					const pi = on.value.value;
+					if (pi === null) throw notThePi();
+					const link = await ctx.get(PiLink, { pi });
+					if ((await link.run({ command: pressCommand(listen) }, ctx)).stdout.includes(NOBODY))
+						throw invalid("args", "speech: notListening", { message: messages.message("notListening") });
+					return {};
+				},
+			};
+		},
 		making: async ({ thing: pipeline, workspace, input: { pi }, by }, ctx) => {
 			const caller = callerOf(by);
 			if (

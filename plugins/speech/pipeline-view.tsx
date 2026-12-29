@@ -1,7 +1,7 @@
 // A turn on its way through the voice assistant: the five stages with what each works on, the same on a time axis, and the
 // turns before, any of which can be looked at again.
 import { Button } from "@earendil-works/elanor-react";
-import { NeurologyIcon, type ThingViewProps, useMessages } from "@earendil-works/pi-roam/v1/web";
+import { ErrorLine, NeurologyIcon, type ThingViewProps, useAction, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { type CSSProperties, type ReactNode, useRef, useState } from "react";
 import { Glide } from "./clock.ts";
 import type { PipelineKind } from "./contract.ts";
@@ -38,7 +38,7 @@ export function PipelineScreen({ held }: Props) {
 	const turns = newest === null ? past : [newest, ...past.filter(({ start }) => start !== newest.start)];
 	return (
 		<div className={styles.pipeline} data-pipeline={now.live ? "live" : "still"}>
-			{now.online ? null : <p className={styles.bad}>{t("offline")}</p>}
+			{now.online ? <TalkButton held={held} /> : <p className={styles.bad}>{t("offline")}</p>}
 			{turn === null ? (
 				<p className={styles.quiet}>{t("nothing")}</p>
 			) : (
@@ -83,6 +83,27 @@ export function PipelineScreen({ held }: Props) {
 				</section>
 			)}
 			<p className={styles.quiet}>{t("noSound")}</p>
+		</div>
+	);
+}
+
+/** Makes the starter's assistant listen, and stops it while a turn runs; for those who may. */
+function TalkButton({ held }: Pick<Props, "held">) {
+	const { t } = useMessages(messages);
+	const action = useAction(held);
+	const may = held.can.listen;
+	if (may === undefined) return null;
+	const { live } = held.data.now;
+	return (
+		<div className={styles.talk}>
+			<Button
+				hierarchy={live ? "secondary" : "primary"}
+				onClick={() => void action.run((ctx) => may.talk({ on: !live }, ctx))}
+				pending={action.pending}
+			>
+				{t(live ? "stop" : "talk")}
+			</Button>
+			<ErrorLine text={action.error} />
 		</div>
 	);
 }

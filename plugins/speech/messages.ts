@@ -6,6 +6,11 @@ export const messages = speechPlugin.messages({
 		kindTitle: "Speech Pipeline",
 		view: "Pipeline",
 		tickRead: "See",
+		tickTalk: "Make it listen",
+		talk: "Talk",
+		stop: "Stop",
+		notListening:
+			"No assistant takes this button: the starter's isn't running, is still loading, or another program answers here.",
 		loading: "Reading…",
 		offline: "The Raspberry Pi is unreachable. This is what it said last.",
 		nothing: "Nobody has talked to it yet. The assistant's turns show here as they happen.",
@@ -48,6 +53,11 @@ export const messages = speechPlugin.messages({
 		kindTitle: "Sprach-Pipeline",
 		view: "Pipeline",
 		tickRead: "Sehen",
+		tickTalk: "Zuhören lassen",
+		talk: "Sprechen",
+		stop: "Stopp",
+		notListening:
+			"Kein Assistent nimmt diesen Knopf an: Der aus starter/ läuft nicht, lädt noch, oder ein anderes Programm antwortet hier.",
 		loading: "Liest…",
 		offline: "Der Raspberry Pi ist nicht erreichbar. Das hat er zuletzt gemeldet.",
 		nothing: "Noch hat niemand mit ihm gesprochen. Die Runden des Assistenten erscheinen hier, während sie laufen.",

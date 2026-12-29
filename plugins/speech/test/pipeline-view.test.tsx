@@ -123,3 +123,27 @@ it("scrolls a long answer along with the voice, by whole lines", async () => {
 		assert.ok(Math.min(off, line - off) < 4, `whole lines: ${view.scrollTop} of ${line}`);
 	});
 });
+
+it("makes the starter's assistant listen, and stops it", async () => {
+	const live = "plugins/speech/test/starter-pi.mjs";
+	const page = await pipelinePage({ live, answers: { TALKS: "" }, runs: "pi5-assistant.sock" });
+	const talk = await page.screen.findByRole("button", { name: "Talk" });
+	// It takes a moment to start, as on a Raspberry Pi: until then the button says so.
+	await waitFor(
+		async () => {
+			await page.user.click(talk);
+			await page.screen.findByRole("button", { name: "Stop" }, { timeout: 1500 });
+		},
+		{ timeout: 15_000 },
+	);
+	await stage(page, "Speech to text").findByText("Why is the sky blue?", undefined, { timeout: 10_000 });
+	await page.user.click(page.screen.getByRole("button", { name: "Stop" }));
+	await page.screen.findByText(/stopped/, undefined, { timeout: 5000 });
+	await page.screen.findByRole("button", { name: "Talk" });
+});
+
+it("says so when no assistant takes the button", async () => {
+	const page = await pipelinePage({ answers: { TALKS: "" }, runs: "pi5-assistant.sock" });
+	await page.user.click(await page.screen.findByRole("button", { name: "Talk" }));
+	await page.screen.findByText(/No assistant takes this button/);
+});

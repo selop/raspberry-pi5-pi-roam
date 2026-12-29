@@ -10,7 +10,9 @@ before the answer, and the turns before, to look at again. Never any sound: only
 ## Set it up
 
 1. Turn on **Raspberry Pi monitor** (`selop.raspi`) and add your Raspberry Pi, with your assistant's service among the watched ones.
-2. Let your assistant print `[TALKS]` records: `docs/speech-records.md` in the repository has the format, and a few lines of Python.
+2. Install the starter's assistant: `starter/install-assistant.sh pi@raspberrypi.local`, then add the user service `pi5-assistant` to the
+   monitor. **Talk** on the page makes it listen, **Stop** ends what it does.
+   Or let an assistant of your own print `[TALKS]` records: `docs/speech-records.md` in the repository has the format, and a few lines of Python.
    Whatever engines it uses, it only says what it does; every record but the first few is optional.
 3. **+ New** → **Speech Pipeline**, and choose the Raspberry Pi.
 
@@ -22,7 +24,8 @@ connection, as far back as the last 2000 of them (about 20 turns).
 ## Who may do what
 
 *See* (Participant) shows everything. Making one takes *Read the log* on the Raspberry Pi, since that is where the records come
-from: everyone who may see it then reads what people said to the assistant, so make it where those people may know.
+from: everyone who may see it then reads what people said to the assistant, so make it where those people may know. *Make it listen*
+(Editor) is **Talk** and **Stop**: it opens a microphone in your room, so give it with care. No agent has a tool for it.
 
 ## Agents' tools
 

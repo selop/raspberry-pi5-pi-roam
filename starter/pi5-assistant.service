@@ -1,0 +1,13 @@
+[Unit]
+Description=Voice assistant (raspberry-pi5-pi-roam)
+
+[Service]
+# Its options, written by install-assistant.sh, and the key for --brain cloud, written by you.
+EnvironmentFile=%h/pi5-assistant/assistant.env
+EnvironmentFile=-%h/pi5-assistant/secrets.env
+ExecStart=%h/pi5-assistant/python %h/pi5-assistant/assistant.py $ASSISTANT_OPTIONS
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target

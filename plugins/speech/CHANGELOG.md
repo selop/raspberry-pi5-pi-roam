@@ -3,3 +3,4 @@
 ### Added
 
 - First version.
+- **Talk** makes the starter's voice assistant listen, **Stop** ends what it does.

@@ -1,10 +1,11 @@
-// The starter against what reads it: the camera program's records are ones the plugins understand, the scripts parse, and the onboarding prompt names plugins and files that exist.
+// The starter against what reads it: the programs' records are ones the plugins understand, the scripts parse, and the onboarding prompt names plugins and files that exist.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { isFor, previewOf, recordOf, sessionsOf, withRecords } from "../../plugins/raspi/sight/records.ts";
+import { recordOf as talksOf, turnsOf } from "../../plugins/speech/records.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const read = (path: string) => readFileSync(`${ROOT}/${path}`, "utf8");
@@ -36,10 +37,25 @@ it("the camera program prints records each use case's plugin draws", () => {
 	}
 });
 
+it("the voice assistant prints records the pipeline draws", () => {
+	const options = ["-B", "starter/assistant.py", "--pretend", "--once"];
+	const { status, stderr } = spawnSync("python3", options, { cwd: ROOT, encoding: "utf8" });
+	assert.equal(status, 0, stderr);
+	const lines = stderr.trim().split("\n");
+	const records = lines.flatMap((text, at) => talksOf({ text, cursor: String(at) }) ?? []);
+	assert.equal(records.length, lines.length, "every line is a record");
+	const [turn, ...more] = turnsOf(records);
+	assert.deepEqual([more.length, turn!.words, turn!.end !== null], [0, "Why is the sky blue?", true]);
+	assert.ok(turn!.mic && turn!.speaker && turn!.sentences.every(({ played }) => played !== null));
+});
+
 it("has scripts sh accepts, and an installer that refuses what it can't pass on", () => {
-	for (const script of ["detect.sh", "install.sh"]) execFileSync("sh", ["-n", `${ROOT}/starter/${script}`]);
-	const install = (...args: string[]) => spawnSync("sh", [`${ROOT}/starter/install.sh`, ...args]).status;
-	assert.deepEqual([install(), install("-oProxyCommand=x"), install("pi@pi", "--vlm", "$(x)")], [2, 2, 2]);
+	for (const script of ["detect.sh", "install.sh", "install-assistant.sh"])
+		execFileSync("sh", ["-n", `${ROOT}/starter/${script}`]);
+	for (const script of ["install.sh", "install-assistant.sh"]) {
+		const install = (...args: string[]) => spawnSync("sh", [`${ROOT}/starter/${script}`, ...args]).status;
+		assert.deepEqual([install(), install("-oProxyCommand=x"), install("pi@pi", "--llm", "$(x)")], [2, 2, 2], script);
+	}
 });
 
 it("is onboarded by a prompt that knows every plugin, each off until then", () => {
@@ -61,6 +77,7 @@ it("is onboarded by a prompt that knows every plugin, each off until then", () =
 		"hailo_user",
 		"camera_user",
 		"user_service",
+		"sound_output",
 	])
 		assert.ok(detect.includes(`say ${key} `) && prompt.includes(key), key);
 });

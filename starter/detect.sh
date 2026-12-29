@@ -40,8 +40,16 @@ for video in /dev/media*; do [ -e "$video" ] && fuser "$video" 2>/dev/null; done
   while read -r pid; do [ -n "$pid" ] && say camera_user "$(ps -o args= -p "$pid" | first)"; done
 arecord -l 2>/dev/null | sed -n 's/^card [0-9]*: [^[]*\[\([^]]*\)\].*/microphone \1/p' | sort -u
 aplay -l 2>/dev/null | sed -n 's/^card [0-9]*: [^[]*\[\([^]]*\)\].*/speaker \1/p' | sort -u
+# Where sound goes now: a Bluetooth speaker is no card, and an HDMI card may have nothing on it.
+say sound_output "$(timeout 3 wpctl inspect @DEFAULT_AUDIO_SINK@ 2>/dev/null | sed -n 's/.*node\.description = "\(.*\)"/\1/p' | first)"
 for screen in /sys/class/drm/card*-*/status; do
   [ "$(cat "$screen" 2>/dev/null)" = connected ] && say display "$(basename "$(dirname "$screen")" | sed 's/^card[0-9]*-//')"
+done
+
+# This repository's own programs, if they are there already: how they are, and their options.
+for program in camera assistant; do
+  options=$HOME/pi5-$program/$program.env
+  [ -f "$options" ] && say "starter_$program" "$(systemctl --user is-active "pi5-$program" 2>/dev/null) $(sed -n 's/^[A-Z]*_OPTIONS=//p' "$options")"
 done
 
 # The person's own services: units with a file in their folders, not the system's.

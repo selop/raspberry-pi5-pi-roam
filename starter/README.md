@@ -23,6 +23,7 @@ Hailo-10H with HailoRT 5.5.
 | `models.py` | what the chip answers, turned into things on the frame |
 | `install.sh` | puts it on the Raspberry Pi as the user service `pi5-camera`, or takes it off |
 | `pi5-camera.service` | that service |
+| `assistant.py`, `install-assistant.sh`, `pi5-assistant.service` | the same for [the voice assistant](#the-voice-assistant) |
 
 ## Try it without hardware
 
@@ -66,3 +67,36 @@ Only one program can hold the chip or the camera at a time. Once it is installed
 `look()` in `camera.py` has each frame and what was found in it: switch a light when a cat comes in, count birds, ask the
 vision model another `QUESTION`. Every record you print shows up in the plugins; `kind: "say"` is for what your program
 says about a frame.
+
+## The voice assistant
+
+`assistant.py` for a Raspberry Pi with a microphone and a speaker: press **Talk** on the [Speech Pipeline](../plugins/speech/README.md), ask,
+and it answers aloud. The microphone is open only after you press.
+
+```sh
+python3 starter/assistant.py --pretend --once                       # a made-up turn, on any machine
+starter/install-assistant.sh pi@raspberrypi.local                   # thinks on the Hailo-10H
+starter/install-assistant.sh pi@raspberrypi.local --brain cloud     # Claude thinks: the chip is free for the camera
+starter/install-assistant.sh pi@raspberrypi.local --pretend         # no microphone, no chip, no speaker
+starter/install-assistant.sh pi@raspberrypi.local --remove          # with its models and your key
+```
+
+Then add `pi5-assistant` to the monitor's user services.
+
+| Stage | With | Runs on | Licence |
+| --- | --- | --- | --- |
+| when you are done | Silero VAD: 0.9 s after your last word | CPU | MIT |
+| speech to text | Moonshine, small, streaming | CPU | English MIT; before you use another language for money, read Moonshine's terms |
+| thinking | Qwen2.5-1.5B-Instruct, or Claude | Hailo-10H, or the network | Apache 2.0 |
+| text to speech | Piper with the voice LJSpeech, or Thorsten | CPU | program GPL-3.0; voices public domain and CC0 |
+
+- **What to expect**: about 3 seconds from your last word to the answer, 0.9 of them to be sure you are done. The model on the chip is small:
+  it is often wrong, knows nothing of today but the date, and is of no use in German. For `--language de`, take `--brain cloud`.
+- **One chip**: only one program can hold it. **Activate** on a use case asks to stop the assistant, and starts it again after the last one.
+  With `--brain cloud` both run.
+- **The key** for `--brain cloud` is a line `ANTHROPIC_API_KEY=…` in `~/pi5-assistant/secrets.env` on the Raspberry Pi. What you say goes to
+  Claude as text; sound never leaves the Raspberry Pi. What you said and heard is in its log, for whoever may read that.
+- **Sound** goes where the Raspberry Pi's own sound goes; `--microphone` and `--speaker` name others (`arecord -L`, `aplay -L`).
+- **Make it yours**: `answer()` gets the words and gives the sentences to say. Switch a light, ask the camera, call another model.
+
+It has no wake word: that takes a model trained on yours.

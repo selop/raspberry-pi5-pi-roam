@@ -13,7 +13,7 @@ export type Fake = {
 	readonly lines?: readonly string[];
 	/** What a command is answered with, by a text it holds. */
 	readonly answers?: Readonly<Record<string, string>>;
-	/** Commands holding this text run on this machine, as they are; the camera program's socket is in the folder then. */
+	/** Commands holding this text run on this machine, as they are; the starter programs' sockets are in the folder then. */
 	readonly runs?: string;
 	/** A Node program that stands in for the probe, printing what a Pi would as time goes by. */
 	readonly live?: string;
@@ -53,7 +53,10 @@ case "$last" in *nginx*) echo 'sudo: a password is required' >&2; exit 1;; esac
 `;
 	await writeFile(join(folder, "ssh"), script);
 	await chmod(join(folder, "ssh"), 0o755);
-	if (runs !== undefined) process.env.PI5_CAMERA_SOCKET = join(folder, "camera.sock");
+	if (runs !== undefined) {
+		process.env.PI5_CAMERA_SOCKET = join(folder, "camera.sock");
+		process.env.PI5_ASSISTANT_SOCKET = join(folder, "assistant.sock");
+	}
 	process.env.PATH = `${folder}${delimiter}${process.env.PATH}`;
 	return folder;
 }
@@ -68,6 +71,7 @@ export async function takeDown(folder: string): Promise<void> {
 
 export async function removeFake(folder: string): Promise<void> {
 	delete process.env.PI5_CAMERA_SOCKET;
+	delete process.env.PI5_ASSISTANT_SOCKET;
 	process.env.PATH = process.env
 		.PATH!.split(delimiter)
 		.filter((each) => each !== folder)

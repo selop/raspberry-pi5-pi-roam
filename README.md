@@ -7,8 +7,8 @@ chip · [Camera Module 3](plugins/hailo-detection/README.md), what it sees · [U
 hears
 
 A starter pack for building things on a Raspberry Pi 5 with an AI HAT+ 2 (the Hailo-10H chip), with
-[Pi Roam](https://pi.dev) beside you: a prompt that finds out what you have and sets it up, a small camera program to
-build on, and plugins that show how the board is doing and what the chip sees.
+[Pi Roam](https://pi.dev) beside you: a prompt that finds out what you have and sets it up, a small camera program and a
+small voice assistant to build on, and plugins that show how the board is doing and what the chip sees.
 
 | Object detection | Pose estimation |
 | --- | --- |
@@ -34,11 +34,12 @@ HAT yet, or it isn't recognised? It says which step fails, and sets the rest up 
 | --- | --- |
 | a Raspberry Pi (a 5 tells the most) | [Raspberry Pi monitor](plugins/raspi/README.md) |
 | an AI HAT+ or a camera | the use cases you pick: [object detection](plugins/hailo-detection/README.md), [pose](plugins/hailo-pose/README.md), [segmentation](plugins/hailo-segmentation/README.md), [depth](plugins/hailo-depth/README.md) |
-| a voice assistant of your own on it | the [speech pipeline](plugins/speech/README.md) |
+| a microphone and a speaker | the [starter voice assistant](starter/README.md#the-voice-assistant), or one of your own, and the [speech pipeline](plugins/speech/README.md) |
 | an AI HAT+ 2 and a camera, neither in use | the [starter camera program](starter/README.md) on them |
 
 The plugins put nothing on the Raspberry Pi. The camera program is two Python files and a user service, and
-`starter/install.sh HOST --remove` takes it off again.
+`starter/install.sh HOST --remove` takes it off again; the assistant is a folder with its models and a user service, and
+`starter/install-assistant.sh HOST --remove` takes that off.
 
 ## The plugins
 
@@ -64,8 +65,8 @@ moment. Your agents can ask too. [More](plugins/hailo-ask/README.md).
 ![Two typed questions about a dog, each answered in a sentence](plugins/hailo-ask/demo.webp)
 
 **Speech Pipeline** (`selop.speech`): a voice assistant at work, live, from the microphone through speech to text, the thinking and text
-to speech to the speaker, with how long each took. Loudness and text only, never sound. Your own assistant feeds it: [the
-records](docs/speech-records.md). [More](plugins/speech/README.md).
+to speech to the speaker, with how long each took. Loudness and text only, never sound. The starter's
+assistant feeds it, and listens when you press **Talk**; so can your own: [the records](docs/speech-records.md). [More](plugins/speech/README.md).
 
 ![A question on its way through the five stages, and the same on a time axis](plugins/speech/demo.webp)
 

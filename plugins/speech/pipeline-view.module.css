@@ -46,6 +46,13 @@
 	text-align: center;
 }
 
+.talk {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+
 .title {
 	display: flex;
 	align-items: center;
