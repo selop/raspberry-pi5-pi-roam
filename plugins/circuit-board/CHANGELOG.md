@@ -1,8 +1,9 @@
 ## [0.1.0]
 
+First release.
+
 ### Added
 
-- First version.
-- A working agent is a light running along a trace into its via.
-- A session's state in the sidebar is a small status LED, amber while it waits for your answer.
-- The agent's steps read like a circuit: chips on a gold trace, in the chat and in the steps view.
+- Round corners, solder mask green and gold traces for Pi's pages, in light and dark.
+- A light that runs along a trace while an agent works, and a status LED for each session in the sidebar.
+- The agent's steps as chips on a gold trace.

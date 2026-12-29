@@ -1,7 +1,9 @@
 ## [0.1.0]
 
+First release.
+
 ### Added
 
-- First version.
-- What is found is drawn on a preview in big pixels, when the camera program prints one.
-- Shows every look of a camera program that has a live file, ten a second with the starter.
+- How far things are from the camera, live, as a coarse map.
+- Drawn on a preview in big pixels, when the camera program prints one.
+- A check of the Hailo chip, step by step from the board to HailoRT.
