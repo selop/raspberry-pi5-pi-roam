@@ -1,3 +1,13 @@
+## [Unreleased]
+
+### Added
+
+- **Delete history** takes the sessions out of the view, for everyone, after asking.
+
+### Changed
+
+- The history shows its newest 10 entries.
+
 ## [0.1.0]
 
 First release.

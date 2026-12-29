@@ -1,8 +1,15 @@
 // What a camera sees: the newest result on the program's coarse preview, the Hailo chip, and the sessions, newest first, each
 // description with its seconds after the frame and the lines said after it.
-import { IconButton } from "@earendil-works/elanor-react";
+import { Button, IconButton } from "@earendil-works/elanor-react";
 import { withAbortSignal } from "@earendil-works/pi-roam/v1";
-import { ErrorLine, RefreshIcon, type ThingViewProps, useAction, useMessages } from "@earendil-works/pi-roam/v1/web";
+import {
+	ConfirmSheet,
+	ErrorLine,
+	RefreshIcon,
+	type ThingViewProps,
+	useAction,
+	useMessages,
+} from "@earendil-works/pi-roam/v1/web";
 import { createContext, useContext, useEffect, useEffectEvent, useState } from "react";
 import type { Task } from "../contract.ts";
 import type { SightPlugin } from "./define.ts";
@@ -54,6 +61,7 @@ function Screen({ held, workspace, task }: ScreenProps) {
 					<HailoChip held={held} loaded={sight.loaded} />
 				</div>
 				<section aria-label={t("sessions")} className={styles.sessions}>
+					<DeleteHistory held={held} />
 					{sessions.length === 0 ? <p className={styles.quiet}>{t("nothing")}</p> : null}
 					{sessions.map((session) => (
 						<SessionView
@@ -64,6 +72,34 @@ function Screen({ held, workspace, task }: ScreenProps) {
 					))}
 				</section>
 			</div>
+		</div>
+	);
+}
+
+/** Deletes the sessions shown, after asking; nothing for who may not, or where there are none. */
+function DeleteHistory({ held }: Pick<Props, "held">) {
+	const { t } = useTexts();
+	const [asking, setAsking] = useState(false);
+	const { tidy } = held.can;
+	const { sessions } = held.data.sight;
+	if (tidy === undefined || (sessions.length === 0 && !asking)) return null;
+	return (
+		<div className={styles.tidy}>
+			<Button hierarchy="tertiary" onClick={() => setAsking(true)}>
+				{t("deleteHistory")}
+			</Button>
+			{asking ? (
+				<ConfirmSheet
+					act={t("deleteAct")}
+					onClose={() => setAsking(false)}
+					// Up to the newest one shown: what comes after it is new history.
+					onConfirm={async (ctx) => {
+						await tidy.deleteHistory({ until: Math.max(0, ...sessions.map(({ last }) => last)) }, ctx);
+					}}
+					text={t("deleteText")}
+					title={t("deleteTitle")}
+				/>
+			) : null}
 		</div>
 	);
 }

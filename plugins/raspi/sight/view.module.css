@@ -30,6 +30,10 @@
 	gap: var(--semantic-dimension-space-gap-large);
 }
 
+.tidy {
+	align-self: end;
+}
+
 .quiet {
 	color: var(--semantic-color-text-secondary);
 	font: var(--semantic-typography-ui-secondary);

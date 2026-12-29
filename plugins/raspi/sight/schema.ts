@@ -16,8 +16,8 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import { PiId, type Task } from "../contract.ts";
 
-/** The most sessions a camera shows. */
-export const SESSIONS_MAX = 20;
+/** The most entries a camera's history shows: described frames, lines said alone, and sessions with neither. */
+export const ENTRIES_MAX = 10;
 
 const orNull = <T>(schema: Schema<T>) => union([schema, nul()]);
 

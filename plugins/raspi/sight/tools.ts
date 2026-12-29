@@ -24,7 +24,7 @@ import {
 } from "@earendil-works/pi-roam/v1/worker/harness";
 import { PiId } from "../contract.ts";
 import { CameraId, type SightPlugin } from "./define.ts";
-import { Chip, SESSIONS_MAX, type Session, Sight } from "./schema.ts";
+import { Chip, ENTRIES_MAX, type Session, Sight } from "./schema.ts";
 
 type Kind = SightPlugin["Kind"];
 
@@ -65,8 +65,8 @@ function read(Kind: Kind) {
 		name: "read",
 		description:
 			`What a camera saw (${CAMERA_FROM}): the newest result and the last \`sessions\` sessions (3 when left out, the ` +
-			"newest first) with their descriptions and what was said, without the previews people see. Times are the Raspberry Pi's, in epoch ms.",
-		parameters: obj({ camera: CameraId, sessions: opt(int({ min: 1, max: SESSIONS_MAX })) }),
+			`newest first) with their descriptions and what was said, at most ${ENTRIES_MAX} in all, without the previews people see. Times are the Raspberry Pi's, in epoch ms.`,
+		parameters: obj({ camera: CameraId, sessions: opt(int({ min: 1, max: ENTRIES_MAX })) }),
 		structuredOutputSchema: Sight,
 		execute: async ({ camera, sessions = 3 }, _api, context) =>
 			answered(

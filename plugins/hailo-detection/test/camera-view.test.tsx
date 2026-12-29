@@ -97,3 +97,16 @@ it("is turned off again, and says who gets the chip back", async () => {
 	(await page.screen.findByRole("switch", { name: "Object detection", checked: true })).click();
 	while (!(await ranOn(folder)).includes("back stood-aside")) await new Promise((done) => setTimeout(done, 50));
 });
+
+it("deletes the history after asking, and leaves the last frame", async () => {
+	const page = await cameraPage({ answers: { SEES: past.join("\n"), "0x1e60": CHIP } });
+	await page.screen.findByText("A dog lies next to a sofa.");
+	page.screen.getByRole("button", { name: "Delete history" }).click();
+	const dialog = within(await page.screen.findByRole("dialog", { name: "Delete this history?" }));
+	page.screen.getByText("A dog lies next to a sofa.");
+	dialog.getByRole("button", { name: "Delete" }).click();
+	await page.screen.findByText(/Nothing here yet/);
+	await waitFor(() => assert.equal(page.screen.queryByRole("dialog"), null));
+	assert.equal(page.screen.queryByRole("button", { name: "Delete history" }), null, "nothing left to delete");
+	page.screen.getByRole("img", { name: "Recognised: dog 86 %" });
+});

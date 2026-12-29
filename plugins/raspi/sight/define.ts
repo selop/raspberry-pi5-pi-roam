@@ -3,6 +3,8 @@
 import {
 	editor,
 	method,
+	nul,
+	num,
 	obj,
 	participant,
 	type plugin,
@@ -18,7 +20,7 @@ type Plugin = ReturnType<typeof plugin>;
 
 export function defineSight(maker: Plugin, messages: SightMessages) {
 	const View = maker.view("camera");
-	const Kind = maker.thing("camera", {
+	const KindV1 = maker.thing("camera", {
 		version: 1,
 		make: { atLeast: editor },
 		state: { sight: whileFollowed(Sight) },
@@ -32,6 +34,15 @@ export function defineSight(maker: Plugin, messages: SightMessages) {
 		},
 		input: obj({ pi: PiId }),
 	});
+	// Version 2: its history can be deleted, for everyone who sees the camera.
+	const Kind = KindV1.evolve(
+		(e) =>
+			e
+				/** Shows nothing from `until` or before any more: a time of the Raspberry Pi's, in epoch ms. */
+				.addMethod("deleteHistory", obj({ until: num() }), nul())
+				.addTick("tidy", { label: messages.message("tickTidy"), gives: ["deleteHistory"] }),
+		{ for: { tidy: "people" }, atLeast: { tidy: editor } },
+	);
 	return { maker, messages, View, Kind };
 }
 
