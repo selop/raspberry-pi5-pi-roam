@@ -6,6 +6,7 @@ import { useLayoutEffect } from "react";
 import "./board.css";
 import { leds } from "./leds.tsx";
 import { PulseHold } from "./pulse.ts";
+import "./steps.css";
 import { traces } from "./traces.ts";
 
 export default defineFacet((_host, self) => {

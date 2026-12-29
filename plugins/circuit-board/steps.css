@@ -1,0 +1,302 @@
+/* The agent's steps as parts on a trace: a run's line stands in a thin gold trace with a round pad at each end, a step's
+ * icon is a chip (a dark body, gold legs at both sides), and steps one below the other hang on one trace. The words and
+ * every height stay Pi Roam's. What it hooks onto: `[data-transcript-activity]` (a run's line),
+ * `[data-transcript-step-row]` (a call as a row, detail level 4), `[data-transcript-thought-row]` (levels 3 and 4), the
+ * list's `[data-row-key]`, and the steps view's `[data-transcript-step]` and `[data-transcript-nested]` (a script's
+ * calls). The sign that starts a running line keeps its room and its look.
+ *
+ * With forced colours none of it: Pi Roam's own icons and lines show. */
+
+:root:root:root {
+	--board-chip: light-dark(oklch(29% 0.02 160), oklch(15.5% 0.02 160));
+	--board-chip-edge: light-dark(oklch(29% 0.02 160), oklch(43% 0.03 160));
+	--board-chip-mark: oklch(94% 0.012 160);
+	--board-chip-leg: light-dark(oklch(66% 0.1 84), oklch(68% 0.095 85));
+	--board-chip-failed: oklch(66% 0.215 25);
+	/* 18 by 18, and a leg's 3 at each side. */
+	--board-chip-length: 1.5rem;
+	--board-chip-height: 1.125rem;
+	--board-pad-size: 0.4375rem;
+	/* How far left of a line's words its pad's middle is: inside the 12 a phone's column leaves there. */
+	--board-pad-reach: 0.46875rem;
+	/* The middle of an even height, on a whole pixel: every part of a line's trace is drawn at the same one. */
+	--board-middle: calc(50% + 0.5px);
+	--board-pad: radial-gradient(circle closest-side, transparent 36%, var(--board-gold) 46% 86%, transparent);
+	--board-none: linear-gradient(transparent, transparent);
+	--board-line: linear-gradient(var(--board-trace), var(--board-trace));
+}
+
+@media not (forced-colors: active) {
+	/* The chip is the icon's own box: its legs in the border, which is see-through, its body and round corners inside. */
+	:is([data-transcript-activity], [data-transcript-step-row], [data-transcript-thought-row])
+		> span
+		> span
+		> [data-semantic]
+		> svg,
+	:is([data-transcript-step], [data-transcript-nested]) > :first-child > [aria-hidden]:first-child > svg {
+		box-sizing: border-box;
+		flex: none;
+		inline-size: var(--board-chip-length);
+		block-size: var(--board-chip-height);
+		padding: 0.125rem;
+		border: solid transparent;
+		border-width: 0 0.1875rem;
+		border-radius: 0.375rem / 0.1875rem;
+		background:
+			var(--chip-mark, var(--board-none)) right 0 top 0 / 0.4375rem 0.4375rem no-repeat border-box,
+			linear-gradient(var(--board-chip), var(--board-chip)) padding-box,
+			repeating-linear-gradient(var(--board-chip-leg) 0 0.125rem, transparent 0.125rem 0.3125rem) 0 0.1875rem / 100%
+			0.75rem no-repeat border-box;
+		box-shadow: inset 0 0 0 1px var(--chip-edge, var(--board-chip-edge));
+		color: var(--board-chip-mark);
+	}
+
+	/* In a line, the middle of its words. */
+	:is([data-transcript-activity], [data-transcript-step-row], [data-transcript-thought-row])
+		> span
+		> span
+		> [data-semantic]
+		> svg {
+		margin-block-start: calc((var(--semantic-dimension-size-small) - var(--board-chip-height)) / 2);
+	}
+
+	/* The wheel's fade starts where a chip ends: the ones above and below don't show at its edges. */
+	[data-transcript-activity] > :has(> span > [data-semantic]) {
+		mask-image: linear-gradient(transparent 14%, #000 27% 73%, transparent 86%);
+	}
+
+	[data-transcript-step-row]:is([data-status="pending"], [data-status="running"], [data-status="parked"]),
+	:is([data-transcript-step], [data-transcript-nested])[data-status="running"] > :first-child {
+		--chip-edge: var(--board-gold);
+	}
+
+	/* The chip stands while it works, and what breathes is the light around it. */
+	:is([data-transcript-step], [data-transcript-nested])[data-status="running"]
+		> :first-child
+		> [aria-hidden]:first-child {
+		position: relative;
+		animation: none;
+	}
+
+	:is([data-transcript-step], [data-transcript-nested])[data-status="running"]
+		> :first-child
+		> [aria-hidden]:first-child::after {
+		position: absolute;
+		inline-size: var(--board-chip-height);
+		block-size: var(--board-chip-height);
+		border-radius: 0.1875rem;
+		box-shadow: 0 0 0 0.1875rem var(--board-gold);
+		opacity: 0.35;
+		content: "";
+		animation: board-power var(--semantic-transition-pulse-duration) var(--semantic-transition-pulse-timing-function)
+			infinite alternate;
+	}
+
+	:is([data-transcript-activity], [data-transcript-step-row]) > span > span > [data-semantic="negative"],
+	:is([data-transcript-step], [data-transcript-nested])[data-status="failed"] > :first-child {
+		--chip-edge: var(--board-chip-failed);
+		--chip-mark: radial-gradient(circle closest-side, var(--board-chip-failed) 85%, transparent);
+	}
+
+	/* A line's pad, left of its words, and the trace from it to the first of them. */
+	:is([data-transcript-activity], [data-transcript-step-row], [data-transcript-thought-row])::after {
+		position: absolute;
+		inset-block: 0;
+		inset-inline-start: calc(-1 * (var(--board-pad-reach) + var(--board-pad-size) / 2));
+		inline-size: calc(var(--board-pad-reach) + var(--board-pad-size) / 2);
+		background:
+			var(--steps-pad, var(--board-pad)) left var(--board-middle) / var(--board-pad-size) var(--board-pad-size)
+			no-repeat,
+			var(--board-line) right var(--steps-gap, 0) top var(--board-middle) / var(--steps-stub, 0.25rem) 1px no-repeat;
+		content: "";
+		pointer-events: none;
+	}
+
+	/* A run's line starts with words, not with a chip: the trace stops short of them. */
+	[data-transcript-activity] {
+		--steps-gap: 0.125rem;
+		--steps-stub: 0.125rem;
+	}
+
+	/* Under way it starts with the working sign (pulse.css), itself a trace: the two are one, at one height. The sign's own
+	 * runs a quarter of it below its middle. */
+	[data-transcript-activity]:has(span[data-working]) {
+		--steps-gap: 0px;
+		--steps-stub: 0.25rem;
+	}
+
+	[data-transcript-activity] span[aria-hidden="true"][data-working] {
+		translate: 0 calc(var(--semantic-dimension-size-x-small) / -4 + 0.5px);
+	}
+
+	/* From a run's words to its other pad, before the time. Placed where the words end, which cuts no word short. */
+	[data-transcript-activity] > span > span > [data-semantic] {
+		position: relative;
+	}
+
+	[data-transcript-activity] > span > span > [data-semantic]::after {
+		position: absolute;
+		inset-block-start: 0;
+		inline-size: 100%;
+		block-size: var(--semantic-dimension-size-small);
+		margin-inline-start: var(--semantic-dimension-space-gap-small);
+		background: var(--board-line) 0 var(--board-middle) / 100% 1px no-repeat;
+		content: "";
+	}
+
+	[data-transcript-activity] > [aria-hidden]:last-child::before {
+		position: absolute;
+		inset-block: 0;
+		inset-inline-start: calc(-1 * var(--semantic-dimension-space-gap-medium));
+		inline-size: calc(var(--board-pad-size) + 0.1875rem);
+		background:
+			var(--board-pad) right var(--board-middle) / var(--board-pad-size) var(--board-pad-size) no-repeat,
+			var(--board-line) left var(--board-middle) / 0.1875rem 1px no-repeat;
+		content: "";
+	}
+
+	/* Under way, the trace carries current. */
+	[data-transcript-activity][data-active] {
+		--board-line: linear-gradient(var(--board-gold), var(--board-gold));
+	}
+
+	/* Rows of steps right below each other (`act:`, `s:`, `th:`) hang on one trace where their pads would be: only its
+	 * ends have one. A picture a step made for the reader stands between two traces. */
+	:is([data-row-key^="act:"], [data-row-key^="s:"], [data-row-key^="th:"]) {
+		/* The middle of a row's line, from the row's top. */
+		--steps-middle: calc(var(--semantic-dimension-space-gap-small) + var(--semantic-dimension-size-large) / 2);
+		/* A pad's half: the trace ends at its ring. */
+		--steps-cut: calc(var(--board-pad-size) / 2);
+		--steps-bus: calc(var(--transcript-column-padding, 0px) - var(--board-pad-reach) - 0.5px);
+
+		background:
+			var(--steps-up, var(--board-none)) var(--steps-bus) 0 / 1px calc(var(--steps-middle) - var(--steps-cut))
+			no-repeat,
+			var(--steps-down, var(--board-none)) var(--steps-bus) calc(var(--steps-middle) + var(--steps-cut)) / 1px 100%
+			no-repeat;
+	}
+
+	:is([data-row-key^="act:"], [data-row-key^="s:"], [data-row-key^="th:"])
+		+ :is([data-row-key^="act:"], [data-row-key^="s:"], [data-row-key^="th:"]) {
+		--steps-up: var(--board-line);
+	}
+
+	:is([data-row-key^="act:"], [data-row-key^="s:"], [data-row-key^="th:"]):has(
+			+ :is([data-row-key^="act:"], [data-row-key^="s:"], [data-row-key^="th:"])
+		) {
+		--steps-down: var(--board-line);
+	}
+
+	/* Neither the first nor the last: no pad, the trace to the chip reaches the shared one. */
+	:is([data-row-key^="act:"], [data-row-key^="s:"], [data-row-key^="th:"])
+		+ :is([data-row-key^="act:"], [data-row-key^="s:"], [data-row-key^="th:"]):has(
+			+ :is([data-row-key^="act:"], [data-row-key^="s:"], [data-row-key^="th:"])
+		) {
+		--steps-cut: 0px;
+		--steps-pad: var(--board-none);
+		--steps-stub: var(--board-pad-reach);
+	}
+
+	/* The steps view: the trace runs down the middle of the icons' column, which is as wide as a chip. */
+	:is([data-transcript-step], [data-transcript-nested]) {
+		--timeline-icon: var(--board-chip-length);
+		--steps-chip-end: calc(var(--timeline-pad) + (1lh + var(--board-chip-height)) / 2);
+		--steps-chip-start: calc(var(--timeline-pad) + (1lh - var(--board-chip-height)) / 2);
+		--steps-pads: calc(var(--timeline-pad) + (var(--board-chip-length) - var(--board-pad-size)) / 2 + 0.5px);
+		/* A trace that ends below in a pad. */
+		--steps-lower:
+			var(--board-pad) center bottom / var(--board-pad-size) var(--board-pad-size) no-repeat, var(--board-line)
+			center top / 1px calc(100% - var(--board-pad-size)) no-repeat;
+	}
+
+	:is([data-transcript-step], [data-transcript-nested]) > :first-child > button {
+		--timeline-icon: var(--semantic-dimension-size-x-small);
+	}
+
+	/* From chip to chip, and past the last one to the trace's lower pad. The state twice: the line's own rule is as
+	 * specific as one. */
+	:is([data-transcript-step], [data-transcript-nested])[data-status][data-status]::before {
+		position: absolute;
+		inset-block: var(--steps-chip-end) calc(-1 * var(--steps-chip-start));
+		inset-inline-start: var(--steps-pads);
+		inline-size: var(--board-pad-size);
+		background: var(--board-line) center / 1px 100% no-repeat;
+	}
+
+	:is([data-transcript-step], [data-transcript-nested])[data-status][data-status]:last-child::before {
+		inset-block-end: 0;
+		background: var(--steps-lower);
+		content: "";
+	}
+
+	/* The upper pad; a script's calls hang right below their count. */
+	[data-transcript-step]:first-child::after {
+		position: absolute;
+		inset-block-start: calc(var(--steps-chip-start) - var(--board-pad-size) - 0.125rem);
+		inset-inline-start: var(--steps-pads);
+		inline-size: var(--board-pad-size);
+		block-size: calc(var(--board-pad-size) + 0.125rem);
+		background:
+			var(--board-pad) center top / var(--board-pad-size) var(--board-pad-size) no-repeat,
+			var(--board-line) center bottom / 1px 0.125rem no-repeat;
+		content: "";
+	}
+
+	/* On a phone an open step takes the whole width, so the trace dives below it: a via under its words, another above
+	 * the next step. */
+	@media (width < 48rem) {
+		/* A sheet leaves no room above the first step for its pad. */
+		[data-transcript-step]:first-child {
+			margin-block-start: 0.25rem;
+		}
+
+		:is([data-transcript-step], [data-transcript-nested]):has(
+				> :first-child > button[data-panel-open]
+			)[data-status][data-status]::before {
+			content: none;
+		}
+
+		:is([data-transcript-step], [data-transcript-nested]):has(> :first-child > button[data-panel-open])
+			> :first-child {
+			position: relative;
+		}
+
+		:is([data-transcript-step], [data-transcript-nested]):has(> :first-child > button[data-panel-open])
+			> :first-child::after {
+			position: absolute;
+			inset-block: var(--steps-chip-end) 0;
+			inset-inline-start: var(--steps-pads);
+			inline-size: var(--board-pad-size);
+			min-block-size: var(--board-pad-size);
+			background: var(--steps-lower);
+			content: "";
+		}
+
+		:is([data-transcript-step], [data-transcript-nested]):has(> :first-child > button[data-panel-open])
+			+ :is([data-transcript-step], [data-transcript-nested])::after {
+			position: absolute;
+			inset-block-start: calc(var(--steps-chip-start) - var(--board-pad-size) - 0.125rem);
+			inset-inline-start: var(--steps-pads);
+			inline-size: var(--board-pad-size);
+			block-size: calc(var(--board-pad-size) + 0.125rem);
+			background:
+				var(--board-pad) center top / var(--board-pad-size) var(--board-pad-size) no-repeat,
+				var(--board-line) center bottom / 1px 0.125rem no-repeat;
+			content: "";
+		}
+	}
+}
+
+@keyframes board-power {
+	to {
+		opacity: 0.1;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	:is([data-transcript-step], [data-transcript-nested])[data-status="running"]
+		> :first-child
+		> [aria-hidden]:first-child::after {
+		animation: none;
+	}
+}
