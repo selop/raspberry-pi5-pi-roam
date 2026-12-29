@@ -1,8 +1,8 @@
 ## [0.1.0]
 
+First release.
+
 ### Added
 
-- First version.
-- **Talk** makes the starter's voice assistant listen, **Stop** ends what it does.
-- The page says when the starter's assistant loads, is off or isn't watched, and starts it, also when the camera program has the chip.
-- Thinking names the model.
+- A voice assistant at work, live, from the microphone to the speaker, with how long each stage took.
+- **Talk** and **Stop** for the starter's voice assistant, and a button that starts it when it is off.
