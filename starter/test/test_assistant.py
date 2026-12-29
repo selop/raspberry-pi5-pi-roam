@@ -31,6 +31,7 @@ class Fake:
     """Every stage at once, without any sound."""
     engine = doing = "fake"
     system = "Be brief."
+    rate = 16000
 
     def __init__(self, heard="Hello?", says=("Hi there. ", "How are you?"), fails=None):
         self.heard, self.says, self.fails = heard, says, fails
@@ -47,14 +48,15 @@ class Fake:
             raise self.fails
 
     def make(self, sentence):
-        return bytes(200), 16000
+        yield bytes(120)
+        yield bytes(80)
 
     def tell(self):
         pass
 
-    def play(self, sound, rate, stop, quiet=False):
+    def play(self, pieces, rate, stop, quiet=False):
         if not quiet:
-            self.played.append(len(sound))
+            self.played.append(len(b"".join(pieces)))
             self.on_play()
         return not stop.is_set()
 
@@ -108,6 +110,16 @@ class Talking(unittest.TestCase):
         whole = assistant.Assistant(fake, fake, fake, fake)
         self.assertEqual(turn(fake, stop, whole)[-1]["why"], "stopped")
         self.assertEqual((len(fake.played), whole.said), (1, []))
+
+    def test_a_voice_loses_the_silence_around_a_sentence_and_no_pause_in_it(self):
+        try:
+            import numpy
+        except ImportError:
+            self.skipTest("numpy")
+        quiet, loud = numpy.zeros(1000), numpy.full(1000, 0.5)
+        pieces = b"".join(assistant.spoken([quiet, quiet, loud, quiet, loud, quiet, quiet], 1000))
+        self.assertEqual(len(pieces) // 2, 30 + 3000 + 150)
+        self.assertEqual(b"".join(assistant.spoken([quiet], 1000)), b"")
 
     def test_nobody_speaking_asks_nobody(self):
         fake = Fake(heard=None)

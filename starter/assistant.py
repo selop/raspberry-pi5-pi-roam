@@ -7,7 +7,7 @@ Speech Pipeline plugin draws:
     microphone       `arecord`, only while someone is listened to
     speech to text   Moonshine on the CPU, listening along, so the words are there as the recording ends
     thinking         a small language model on the Hailo chip, or Claude over the network (--brain cloud)
-    text to speech   Piper on the CPU, each sentence made while the one before sounds
+    text to speech   Phonon on the CPU (Piper for German): each sentence sounds as it is made, the next one meanwhile
     speaker          `aplay`
 
 Make it yours: `answer` gets the words and gives the sentences to say. Sound stays in memory and never leaves this program.
@@ -60,7 +60,7 @@ SYSTEM = {
           "kurze, einfache Sätze auf Deutsch. Keine Listen, keine Formatierung, keine Emojis. Du kannst nichts nachschlagen "
           "und nichts schalten; sag das, wenn jemand darum bittet.",
 }
-VOICES = {"en": "en_US-ljspeech-medium", "de": "de_DE-thorsten-medium"}
+PIPER = {"de": "de_DE-thorsten-medium"}     # the languages Phonon has no free model for
 
 
 def answer(heard: str, before: list[dict], brain):
@@ -376,17 +376,62 @@ class CloudBrain:
 
 # --- Text to speech and the speaker ---------------------------------------------------------------------------------------
 
-class Voice:
+def spoken(chunks, rate: int):
+    """Float samples as 16-bit ones, without the silence before the first sound and after the last."""
+    import numpy
+    before, after, quiet = round(rate * 0.03), round(rate * 0.15), 328      # -40 dB
+    begun, held = False, numpy.zeros(0, numpy.int16)
+    for chunk in chunks:
+        held = numpy.concatenate([held, (numpy.clip(numpy.asarray(chunk), -1, 1) * 32767).astype(numpy.int16)])
+        loud = numpy.flatnonzero(numpy.abs(held) > quiet)
+        if not len(loud):
+            held = held if begun else held[-before:]
+            continue
+        if not begun:
+            begun, held, loud = True, held[max(loud[0] - before, 0):], loud - max(loud[0] - before, 0)
+        yield held[:loud[-1] + 1].tobytes()
+        held = held[loud[-1] + 1:]                      # a pause, or the end: the next sound says which
+    if begun:
+        yield held[:after].tobytes()
+
+
+class Phonon:
+    """Speaks as it goes: a sentence sounds long before all of it is made. One of the 165 voices of gradium/phonon-voices, or its own."""
+    engine = "Phonon"
+
+    def __init__(self, folder: str, language: str, voice: str | None):
+        import ptts
+        ptts.set_num_threads(1)                         # three times as fast as speech on one core of a Raspberry Pi 5
+        self.tts = ptts.TTS(needed(folder, f"phonon-{language}"), device="cpu", quant="q8", lang=language, seed=42)
+        self.voice = voice or "default"
+        if voice:
+            self.tts.add_voice(voice, needed(folder, f"voice-{voice}.safetensors"))
+        self.rate = self.tts.sample_rate
+
+    def make(self, sentence: str):
+        """The sentence as 16-bit samples, piece by piece."""
+        try:
+            with self.tts.stream(sentence, voice=self.voice, seed=42) as chunks:
+                yield from spoken(chunks, self.rate)
+        except GeneratorExit:
+            raise
+        except Exception as why:  # noqa: BLE001 - the engine's own, of many kinds
+            log(f"Phonon failed: {why}")
+            raise Trouble("tts", "Phonon failed on a sentence") from None
+
+
+class Piper:
     engine = "Piper"
 
     def __init__(self, folder: str, language: str):
         from piper_tts import PiperVoice
-        self.piper = PiperVoice.load(needed(folder, f"{VOICES[language]}.onnx"))
+        self.piper = PiperVoice.load(needed(folder, f"{PIPER[language]}.onnx"))
+        self.rate = self.piper.config.sample_rate
 
-    def make(self, sentence: str) -> tuple[bytes, int]:
-        """The sentence as 16-bit samples, and how many there are a second."""
+    def make(self, sentence: str):
         try:
-            return b"".join(chunk.audio_int16_bytes for chunk in self.piper.synthesize(sentence)), self.piper.config.sample_rate
+            for chunk in self.piper.synthesize(sentence):
+                yield chunk.audio_int16_bytes
         except Exception as why:  # noqa: BLE001 - Piper's and the model's own, of many kinds
             log(f"Piper failed: {why}")
             raise Trouble("tts", "Piper failed on a sentence") from None
@@ -406,24 +451,33 @@ class Speaker:
             if name := re.search(r'node\.description = "(.+)"', said):
                 talks("output", name=name[1])
 
-    def play(self, sound: bytes, rate: int, stop: threading.Event, quiet: bool = False) -> bool:
-        """Until it has sounded; `False` when it was stopped. `quiet` for a sound that is no part of the answer."""
+    def play(self, pieces, rate: int, stop: threading.Event, quiet: bool = False) -> bool:
+        """Until all pieces have sounded; `False` when it was stopped. `quiet` for a sound that is no part of the answer."""
         command = ["aplay", "-q", "-D", self.name, "-t", "raw", "-f", "S16_LE", "-r", str(rate), "-c", "1"]
-        samples = array.array("h", sound)
-        step = round(rate * LEVEL)
-        loud = [] if quiet else [loudness(samples[at:at + step]) for at in range(0, len(samples), step)]
+        step = round(rate * LEVEL) * 2
+        loud: list[float] = []
+        ended = threading.Event()                       # and when all of it was handed over
         with Running(command, stdin=subprocess.PIPE) as playing:
             def fill() -> None:
-                with contextlib.suppress(OSError):    # it was stopped
-                    playing.stdin.write(sound)
+                rest = b""
+                with contextlib.suppress(OSError, ValueError):      # it was stopped
+                    for piece in pieces:
+                        rest += piece
+                        while len(rest) >= step:
+                            loud.append(loudness(array.array("h", rest[:step])))
+                            rest = rest[step:]
+                        playing.stdin.write(piece)
+                        playing.stdin.flush()
                     playing.stdin.close()
+                ended.set()
             threading.Thread(target=fill, daemon=True).start()
             begun, levels, told = time.monotonic(), Levels("speaker", LEVEL), 0
             while playing.poll() is None and not stop.wait(LEVEL):
                 while told < len(loud) and told * LEVEL <= time.monotonic() - begun:
-                    levels.add(loud[told], begun + told * LEVEL)
+                    if not quiet:
+                        levels.add(loud[told], begun + told * LEVEL)
                     told += 1
-                if time.monotonic() - begun > len(samples) / rate + 10:
+                if ended.is_set() and time.monotonic() - begun > len(loud) * LEVEL + 10:
                     raise Trouble("speaker", "the speaker takes no sound")
             levels.say()
             if playing.poll():
@@ -451,6 +505,7 @@ MADE_UP = {
 class Pretend:
     """No microphone, no chip, no speaker: somebody asks one of two things, and hears the answer."""
     engine = "made up"
+    rate = RATE
     doing = "making something up"
     system = ""
 
@@ -476,16 +531,16 @@ class Pretend:
             time.sleep(0.08)
             yield word + " "
 
-    def make(self, sentence: str) -> tuple[bytes, int]:
+    def make(self, sentence: str):
         time.sleep(0.1)
         count = round(RATE * 0.06 * len(sentence))
-        return array.array("h", (round(6000 * abs(math.sin(n / RATE * 11)) * math.sin(n * 0.2)) for n in range(count))).tobytes(), RATE
+        yield array.array("h", (round(6000 * abs(math.sin(n / RATE * 11)) * math.sin(n * 0.2)) for n in range(count))).tobytes()
 
     def tell(self) -> None:
         talks("output", name="made up")
 
-    def play(self, sound: bytes, rate: int, stop: threading.Event, quiet: bool = False) -> bool:
-        samples, levels = array.array("h", sound), Levels("speaker", LEVEL)
+    def play(self, pieces, rate: int, stop: threading.Event, quiet: bool = False) -> bool:
+        samples, levels = array.array("h", b"".join(pieces)), Levels("speaker", LEVEL)
         step = round(rate * LEVEL)
         for at in range(0, 0 if quiet else len(samples), step):
             levels.add(loudness(samples[at:at + step]), time.monotonic())
@@ -521,8 +576,10 @@ def sentences(pieces):
 
 
 class Assistant:
-    def __init__(self, ear, brain, voice, speaker):
+    def __init__(self, ear, brain, voice, speaker, pitch: float = 0):
         self.ear, self.brain, self.voice, self.speaker = ear, brain, voice, speaker
+        # Lower and slower together, or higher and faster, as on a tape.
+        self.rate = round(voice.rate * 2 ** (pitch / 12))
         self.said: list[dict] = []
         self.last = 0.0
 
@@ -548,7 +605,23 @@ class Assistant:
 
     def beep(self, stop: threading.Event) -> None:
         with contextlib.suppress(Trouble, NotReady):    # a speaker that fails says so with the answer
-            self.speaker.play(blip(), RATE, stop, quiet=True)
+            self.speaker.play([blip()], RATE, stop, quiet=True)
+
+    def voiced(self, sentence: str, clips: queue.Queue, cut) -> None:
+        """Makes a sentence, and hands it over with its first sound; `cut()` says that nobody wants the rest."""
+        sound: queue.Queue = queue.Queue()
+        try:
+            with contextlib.closing(self.voice.make(sentence)) as pieces:
+                for n, piece in enumerate(pieces):
+                    sound.put(piece)
+                    if n == 0:
+                        talks("voiced", text=sentence)
+                        clips.put((sentence, sound))
+                    if cut():
+                        return
+            talks("made", text=sentence)
+        finally:
+            sound.put(None)
 
     def reply(self, heard: str, stop: threading.Event) -> None:
         if time.monotonic() - self.last > FORGET:
@@ -567,10 +640,7 @@ class Assistant:
                         if stop.is_set() or over.is_set():
                             break
                         talks("make", text=sentence, engine=self.voice.engine)
-                        sound, rate = self.voice.make(sentence)
-                        talks("voiced", text=sentence)
-                        talks("made", text=sentence)
-                        clips.put((sentence, sound, rate))
+                        self.voiced(sentence, clips, lambda: stop.is_set() or over.is_set())
             except Exception as why:  # noqa: BLE001 - whatever `answer` does, the turn has to end
                 if not isinstance(why, Trouble):
                     log(f"The answer failed: {type(why).__name__}: {why}")
@@ -585,11 +655,12 @@ class Assistant:
             while (clip := clips.get()) is not None and not stop.is_set():
                 if isinstance(clip, Trouble):
                     raise clip
-                sentence, sound, rate = clip
+                sentence, sound = clip
+                pieces = iter(sound.get, None)
                 if not spoken:
-                    sound = bytes(2 * round(rate * LEAD)) + sound
+                    pieces = itertools.chain([bytes(2 * round(self.rate * LEAD))], pieces)
                 talks("play", text=sentence)
-                if not self.speaker.play(sound, rate, stop):
+                if not self.speaker.play(pieces, self.rate, stop):
                     break
                 talks("played", text=sentence)
                 spoken.append(sentence)
@@ -653,6 +724,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="A voice assistant: press Talk, ask, and it answers aloud.")
     parser.add_argument("--brain", choices=("chip", "cloud"), default="chip", help="who thinks: the Hailo chip, or Claude")
     parser.add_argument("--language", choices=tuple(SYSTEM), default="en")
+    parser.add_argument("--voice", metavar="NAME", help="one of gradium/phonon-voices, such as Zoey or Anton; for English")
+    parser.add_argument("--pitch", type=float, default=0, metavar="SEMITONES", help="lower and slower (-2), or higher and faster (2)")
     parser.add_argument("--llm", metavar="HEF", help="another language model for the chip")
     parser.add_argument("--models", metavar="FOLDER", default=os.path.join(here, "models"))
     parser.add_argument("--microphone", metavar="NAME", default="default", help="as `arecord -L` names it")
@@ -672,14 +745,14 @@ def main() -> int:
         if args.pretend:
             ear = brain = voice = speaker = Pretend(args.language)
         else:
-            ear, voice, speaker = (Ear(args.models, args.language, args.microphone), Voice(args.models, args.language),
-                                   Speaker(args.speaker))
+            ear, speaker = Ear(args.models, args.language, args.microphone), Speaker(args.speaker)
+            voice = Piper(args.models, args.language) if args.language in PIPER else Phonon(args.models, args.language, args.voice)
             brain = CloudBrain(args.language) if args.brain == "cloud" else ChipBrain(
                 args.llm and os.path.expanduser(args.llm) or needed(args.models, "Qwen2.5-1.5B-Instruct.hef"), args.language)
     except NotReady as why:
         log(str(why))
         return 1
-    assistant = Assistant(ear, brain, voice, speaker)
+    assistant = Assistant(ear, brain, voice, speaker, args.pitch)
     if args.once:
         assistant.turn(stop, by="--once")
         brain.close()

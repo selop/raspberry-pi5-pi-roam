@@ -89,12 +89,15 @@ Then add `pi5-assistant` to the monitor's user services.
 | when you are done | Silero VAD: 0.9 s after your last word | CPU | MIT |
 | speech to text | Moonshine, small, streaming | CPU | English MIT; before you use another language for money, read Moonshine's terms |
 | thinking | Qwen2.5-1.5B-Instruct, or Claude | Hailo-10H, or the network | Apache 2.0 |
-| text to speech | Piper with the voice LJSpeech, or Thorsten | CPU | program GPL-3.0; voices public domain and CC0 |
+| text to speech | Phonon 31m, English | CPU | program MIT or Apache 2.0, model and voices Apache 2.0 |
+| | Piper with the voice Thorsten, German | CPU | program GPL-3.0, voice CC0 |
 
 - **What to expect**: 3 to 5 seconds from your last word to the answer, 0.9 of them to be sure you are done. The model on the chip is small:
   it is often wrong, knows nothing of today but the date, and is of no use in German. For `--language de`, take `--brain cloud`.
 - **One chip**: only one program can hold it. Turning a use case on asks to stop the assistant, and turning the last one off starts it again.
   With `--brain cloud` both run.
+- **Its voice**: `--voice NAME` takes one of the 165 of [phonon-voices](https://huggingface.co/gradium/phonon-voices), such as `Zoey` or
+  `Juniper`, and `--pitch -2` lowers it. For English; those made for other languages speak it with an accent.
 - **The key** for `--brain cloud` is a line `ANTHROPIC_API_KEY=…` in `~/pi5-assistant/secrets.env` on the Raspberry Pi. What you say goes to
   Claude as text; sound never leaves the Raspberry Pi. What you said and heard is in its log, for whoever may read that.
 - **Sound** goes where the Raspberry Pi's own sound goes; `--microphone` and `--speaker` name others (`arecord -L`, `aplay -L`).

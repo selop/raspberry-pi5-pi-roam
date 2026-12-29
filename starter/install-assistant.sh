@@ -23,6 +23,7 @@ language=en
 case " $* " in *" --language de "* | *" --language=de "*) language=de ;; esac
 brain=chip
 case " $* " in *" --brain cloud "* | *" --brain=cloud "*) brain=cloud ;; esac
+voice=$(printf %s "$*" | sed -n 's/.*--voice[ =]\([A-Za-z]*\).*/\1/p')
 case " $* " in *" --llm"[\ =]*) model=theirs ;; *) model=ours ;; esac
 pretend=
 case " $* " in *" --pretend "*) pretend=yes ;; esac
@@ -43,14 +44,14 @@ if [ -n "$pretend" ]; then
   ssh -- "$host" 'ln -sfn /usr/bin/python3 ~/pi5-assistant/python'
 else
   echo "Downloading what it needs, the first time some minutes …"
-  ssh -- "$host" "language=$language brain=$brain model=$model sh -s" <<'REMOTE'
+  ssh -- "$host" "language=$language brain=$brain model=$model voice=$voice sh -s" <<'REMOTE'
 set -eu
 cd ~/pi5-assistant
 command -v arecord >/dev/null || { echo "It needs arecord and aplay: sudo apt install alsa-utils" >&2; exit 1; }
 arecord -l 2>/dev/null | grep -q '^card' || { echo "No microphone found: plug one in (arecord -l lists it)." >&2; exit 1; }
 # An environment of its own; HailoRT's Python comes from the system.
 [ -x venv/bin/python ] || python3 -m venv --system-site-packages venv
-venv/bin/python -m pip install -q --disable-pip-version-check moonshine-voice==0.1.6 piper-tts==1.9.2
+venv/bin/python -m pip install -q --disable-pip-version-check moonshine-voice==0.1.6 onnxruntime "$([ "$language" = en ] && echo ptts==0.10.0 || echo piper-tts==1.9.2)"
 # The service starts `python`: this environment's, or the system's with --pretend. No link: Python finds its environment by its path.
 printf '#!/bin/sh\nexec "$HOME/pi5-assistant/venv/bin/python" "$@"\n' >python.new && chmod +x python.new && mv -f python.new python
 get() { # file, address
@@ -60,10 +61,24 @@ get() { # file, address
 }
 get silero_vad.onnx https://raw.githubusercontent.com/snakers4/silero-vad/v6.3/src/silero_vad/data/silero_vad.onnx
 echo 'f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31  models/silero_vad.onnx' | sha256sum -c --quiet
-case $language in en) voice=en/en_US/ljspeech/medium/en_US-ljspeech-medium ;; de) voice=de/de_DE/thorsten/medium/de_DE-thorsten-medium ;; esac
-for part in .onnx.json .onnx; do
-  get "$(basename "$voice")$part" "https://huggingface.co/rhasspy/piper-voices/resolve/main/$voice$part"
-done
+hub=https://huggingface.co
+if [ "$language" = en ]; then
+  mkdir -p models/phonon-en
+  for part in config.json tokenizer.json default-voice.safetensors model.q8.gguf; do
+    get "phonon-en/$part" "$hub/gradium/phonon-31m-en/resolve/0a1604157a6c659480e779361a61f809451d0d49/$part"
+  done
+  if [ -n "$voice" ] && [ ! -s "models/voice-$voice.safetensors" ]; then
+    voices=$hub/gradium/phonon-voices/resolve/6eb682034a8b7ddf8b0cc14664975b93f1bcb403
+    file=$(curl -fsSL "$voices/voices.jsonl" | venv/bin/python -c 'import json, sys
+print(*(each["filename"] for each in map(json.loads, sys.stdin) if each["name"] == sys.argv[1]))' "$voice")
+    [ -n "$file" ] || { echo "There is no voice $voice: $hub/gradium/phonon-voices lists them." >&2; exit 1; }
+    get "voice-$voice.safetensors" "$voices/$file"
+  fi
+else
+  for part in .onnx.json .onnx; do
+    get "de_DE-thorsten-medium$part" "$hub/rhasspy/piper-voices/resolve/main/de/de_DE/thorsten/medium/de_DE-thorsten-medium$part"
+  done
+fi
 if [ ! -e "models/moonshine-$language" ]; then
   echo "  moonshine-$language"
   path=$(venv/bin/python - "$language" <<'PYTHON'
