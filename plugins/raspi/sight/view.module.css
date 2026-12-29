@@ -115,7 +115,8 @@
 }
 
 .canvas,
-.depth {
+.depth,
+.pixels {
 	position: absolute;
 	inset: 0;
 	inline-size: 100%;
@@ -142,6 +143,23 @@
 
 .depth {
 	fill: var(--semantic-color-icon-information);
+}
+
+.pixels {
+	image-rendering: pixelated;
+}
+
+/* Under how far things are the room is a dark grey: brightness and colour there mean near. */
+.pixels:has(~ .depth) {
+	filter: grayscale(1) brightness(0.6);
+}
+
+.pixels ~ .depth {
+	opacity: 0.75;
+}
+
+.frame[data-stale] .pixels {
+	opacity: 0.5;
 }
 
 @media (prefers-reduced-motion: reduce) {

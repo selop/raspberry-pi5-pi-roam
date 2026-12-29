@@ -1,11 +1,13 @@
 // The camera program's records (`[SEES] {json}`, `docs/records.md` has the format) and what they add up to. Pure.
-import type { About, Frame, Person, Point, Result, Session, Shape, Sight, Thing, UseCase } from "./schema.ts";
+import type { About, Frame, Person, Point, Preview, Result, Session, Shape, Sight, Thing, UseCase } from "./schema.ts";
 import { SESSIONS_MAX } from "./schema.ts";
 
 /** What a record's line starts with. */
 export const SEES = "[SEES] ";
 /** What a line starts with that says nothing changed since the last results: they are live still. */
 export const STILL = "[STILL] ";
+/** What a line starts with that shows a frame in a few big pixels. */
+export const PREVIEW = "[PREVIEW] ";
 /** What the lines about the chip's models start with. */
 export const HAILO = "[HAILO] ";
 
@@ -17,6 +19,8 @@ const THINGS_MAX = 100;
 const POINTS = 17;
 const OUTLINE_MAX = 200;
 const CELLS_MAX = 64 * 64;
+/** Previews kept: this many of the newest, and of the described frames'. */
+const PREVIEWS_MAX = 40;
 
 type At = { readonly source: string; readonly t: number; readonly cursor: string };
 export type SeesRecord = At &
@@ -100,19 +104,41 @@ function resultOf(kind: UseCase, { things, columns, rows, cells }: Json): Result
 
 const seconds = (ms: unknown) => (isNumber(ms) ? ms / 1000 : null);
 
-/** A journal line as a record; `undefined` for any other line, or one whose shape is off. */
-export function recordOf({ text, cursor }: { readonly text: string; readonly cursor: string }): SeesRecord | undefined {
-	if (!text.startsWith(SEES)) return undefined;
+/** The JSON after `tag`, with the source and time every record has. */
+function saidOf(text: string, tag: string): { record: Json; source: string; t: number } | undefined {
+	if (!text.startsWith(tag)) return undefined;
 	let json: unknown;
 	try {
-		json = JSON.parse(text.slice(SEES.length));
+		json = JSON.parse(text.slice(tag.length));
 	} catch {
 		return undefined;
 	}
 	const record = (json ?? {}) as Json;
-	const { kind, src, t, frame, text: words, ms } = record;
-	if (!isText(src) || src === "" || src.length > 40 || !isNumber(t)) return undefined;
-	const at = { source: src, t, cursor };
+	const { src, t } = record;
+	return !isText(src) || src === "" || src.length > 40 || !isNumber(t) ? undefined : { record, source: src, t };
+}
+
+export type TakenPreview = { readonly source: string; readonly t: number; readonly preview: Preview };
+
+/** A `[PREVIEW]` line; `undefined` for any other line, or one whose shape is off. */
+export function previewOf({ text }: { readonly text: string }): TakenPreview | undefined {
+	const said = saidOf(text, PREVIEW);
+	if (said === undefined) return undefined;
+	const { columns, rows, pixels } = said.record;
+	if (!Number.isInteger(columns) || !Number.isInteger(rows) || !isText(pixels)) return undefined;
+	const [wide, high] = [columns as number, rows as number];
+	if (wide < 1 || high < 1 || wide * high > CELLS_MAX) return undefined;
+	if (pixels.length !== wide * high * 3 || !/^[0-9a-f]*$/.test(pixels)) return undefined;
+	return { source: said.source, t: said.t, preview: { columns: wide, rows: high, pixels } };
+}
+
+/** A journal line as a record; `undefined` for any other line, or one whose shape is off. */
+export function recordOf({ text, cursor }: { readonly text: string; readonly cursor: string }): SeesRecord | undefined {
+	const said = saidOf(text, SEES);
+	if (said === undefined) return undefined;
+	const { record, source, t } = said;
+	const { kind, frame, text: words, ms } = record;
+	const at = { source, t, cursor };
 	switch (kind) {
 		case "start":
 		case "end":
@@ -156,6 +182,35 @@ export function withRecords(records: readonly SeesRecord[], more: readonly SeesR
 	return all.filter((each) => others.has(each) || newest.has(each) || described.has(frameKey(each.source, each.t)));
 }
 
+/** `previews` with `more`, each once, in time order: the newest ones, and those of the frames `records` describe. */
+export function withPreviews(
+	previews: readonly TakenPreview[],
+	more: readonly TakenPreview[],
+	records: readonly SeesRecord[],
+): readonly TakenPreview[] {
+	if (more.length === 0) return previews;
+	const all = new Map([...previews, ...more].map((each) => [frameKey(each.source, each.t), each]));
+	const sorted = [...all.values()].sort((a, b) => a.t - b.t);
+	const described = new Set(
+		records.flatMap((each) => (each.kind === "about" ? [frameKey(each.source, each.frame)] : [])),
+	);
+	const kept = new Set([
+		...sorted.slice(-PREVIEWS_MAX),
+		...sorted.filter(({ source, t }) => described.has(frameKey(source, t))).slice(-PREVIEWS_MAX),
+	]);
+	return sorted.filter((each) => kept.has(each));
+}
+
+/** The newest preview of the run the newest result is from: another run's shows another scene. */
+export function previewNow(records: readonly SeesRecord[], previews: readonly TakenPreview[]): Preview | null {
+	const newest = newestOf(records);
+	if (newest === null) return null;
+	const starts = records.flatMap(({ kind, source, t }) => (kind === "start" && source === newest.source ? [t] : []));
+	const from = starts.findLast((t) => t <= newest.t) ?? Number.NEGATIVE_INFINITY;
+	const until = starts.find((t) => t > newest.t) ?? Number.POSITIVE_INFINITY;
+	return previews.findLast(({ source, t }) => source === newest.source && t >= from && t < until)?.preview ?? null;
+}
+
 type Building = Session & { readonly results: Map<number, Result>; readonly seen: Set<string> };
 
 /**
@@ -163,7 +218,8 @@ type Building = Session & { readonly results: Map<number, Result>; readonly seen
  * and a line said on the description of its frame, else on the newest one before it. Records after an end, or whose
  * start is no longer known, open a session of their own. A session with nothing in it (another use case's) is left out.
  */
-export function sessionsOf(records: readonly SeesRecord[]): Session[] {
+export function sessionsOf(records: readonly SeesRecord[], previews: readonly TakenPreview[] = []): Session[] {
+	const shown = new Map(previews.map(({ source, t, preview }) => [frameKey(source, t), preview]));
 	const sessions: Building[] = [];
 	const running = new Map<string, Building>();
 	const opened = ({ source, t }: At): Building => {
@@ -208,7 +264,7 @@ export function sessionsOf(records: readonly SeesRecord[]): Session[] {
 				const { t, frame: at, text, first, look } = record;
 				let frame = session.described.find((each) => each.t === at);
 				if (frame === undefined) {
-					frame = { t: at, result: null, abouts: [] };
+					frame = { t: at, result: null, preview: null, abouts: [] };
 					session.described.push(frame);
 				}
 				frame.abouts.push({ t, text, secs: (t - at) / 1000, first, look, says: [] });
@@ -229,7 +285,11 @@ export function sessionsOf(records: readonly SeesRecord[]): Session[] {
 			...session,
 			labels: [...seen],
 			described: session.described
-				.map((frame) => ({ ...frame, result: results.get(frame.t) ?? null }))
+				.map((frame) => ({
+					...frame,
+					result: results.get(frame.t) ?? null,
+					preview: shown.get(frameKey(session.source, frame.t)) ?? null,
+				}))
 				.sort((a, b) => b.t - a.t),
 		}));
 }

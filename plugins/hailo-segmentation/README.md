@@ -1,7 +1,7 @@
 # Instance segmentation
 
-Shows the outline of each thing in front of a Raspberry Pi's camera, live, two of a kind apart. Never a picture: only the
-outlines leave the Raspberry Pi.
+Shows the outline of each thing in front of a Raspberry Pi's camera, live, two of a kind apart. Of the
+picture itself, only a preview in big pixels leaves the Raspberry Pi, if the camera program prints one.
 
 ![The outlines of a dog and a couch](demo.webp)
 

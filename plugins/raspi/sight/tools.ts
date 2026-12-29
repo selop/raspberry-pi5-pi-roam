@@ -24,7 +24,7 @@ import {
 } from "@earendil-works/pi-roam/v1/worker/harness";
 import { PiId } from "../contract.ts";
 import { CameraId, type SightPlugin } from "./define.ts";
-import { Chip, SESSIONS_MAX, Sight } from "./schema.ts";
+import { Chip, SESSIONS_MAX, type Session, Sight } from "./schema.ts";
 
 type Kind = SightPlugin["Kind"];
 
@@ -65,7 +65,7 @@ function read(Kind: Kind) {
 		name: "read",
 		description:
 			`What a camera saw (${CAMERA_FROM}): the newest result and the last \`sessions\` sessions (3 when left out, the ` +
-			"newest first) with their descriptions and what was said. Times are the Raspberry Pi's, in epoch ms.",
+			"newest first) with their descriptions and what was said, without the previews people see. Times are the Raspberry Pi's, in epoch ms.",
 		parameters: obj({ camera: CameraId, sessions: opt(int({ min: 1, max: SESSIONS_MAX })) }),
 		structuredOutputSchema: Sight,
 		execute: async ({ camera, sessions = 3 }, _api, context) =>
@@ -73,7 +73,12 @@ function read(Kind: Kind) {
 				await chord(async (ctx) => {
 					const { sight } = await getThingWith(Kind, camera, "read", ctx);
 					const now = await until(sight, ({ ready }) => ready, ctx);
-					return { ...now, sessions: now.sessions.slice(0, sessions) };
+					// Thousands of hex digits, and nothing in them the result doesn't say better.
+					const without = (session: Session): Session => ({
+						...session,
+						described: session.described.map((frame) => ({ ...frame, preview: null })),
+					});
+					return { ...now, preview: null, sessions: now.sessions.slice(0, sessions).map(without) };
 				}, context),
 			),
 	});

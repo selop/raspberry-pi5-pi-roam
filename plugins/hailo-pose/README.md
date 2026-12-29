@@ -1,7 +1,7 @@
 # Pose estimation
 
-Shows how people stand and move in front of a Raspberry Pi's camera, live, as stick figures of 17 body points. Never a picture:
-only the points leave the Raspberry Pi.
+Shows how people stand and move in front of a Raspberry Pi's camera, live, as stick figures of 17 body points. Of the
+picture itself, only a preview in big pixels leaves the Raspberry Pi, if the camera program prints one.
 
 ![Someone waving, as a stick figure](demo.webp)
 

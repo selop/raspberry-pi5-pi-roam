@@ -17,6 +17,8 @@ export function sightMessages(maker: Plugin, title: { readonly en: string; reado
 			lastFrame: "Last frame",
 			boxes: (list: string) => `Recognised: ${list}`,
 			noPictures: "Numbers and text only: no camera picture leaves the Raspberry Pi.",
+			coarse: (columns: number, rows: number) =>
+				`A preview of ${columns} × ${rows} pixels: the camera's own picture stays on the Raspberry Pi.`,
 			chip: "Hailo chip",
 			faultLink:
 				"No Hailo on the PCIe bus. Shut the Raspberry Pi down, unplug it, and check that the HAT sits firmly and its ribbon cable is pushed in and locked at both ends.",
@@ -65,6 +67,8 @@ export function sightMessages(maker: Plugin, title: { readonly en: string; reado
 			lastFrame: "Letztes Bild",
 			boxes: (list: string) => `Erkannt: ${list}`,
 			noPictures: "Nur Zahlen und Text: Kein Kamerabild verlässt den Raspberry Pi.",
+			coarse: (columns: number, rows: number) =>
+				`Eine Vorschau aus ${columns} × ${rows} Pixeln: Das Kamerabild selbst bleibt auf dem Raspberry Pi.`,
 			chip: "Hailo-Chip",
 			faultLink:
 				"Kein Hailo am PCIe-Bus. Fahre den Raspberry Pi herunter, zieh den Stecker und prüfe, ob das HAT fest sitzt und das Flachbandkabel an beiden Enden eingesteckt und verriegelt ist.",

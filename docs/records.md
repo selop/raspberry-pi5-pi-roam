@@ -35,6 +35,20 @@ out of the monitor's log. [`starter/camera.py`](../starter/camera.py) prints the
 - Say what changed, not the same thing over and over: a still room in full, twice a second, fills a Raspberry Pi's log in a day. While
   nothing changes, one `[STILL] {"src":"camera","t":1797800004500}` every 4 seconds keeps the last results live.
 
+## Preview: the frame in a few big pixels
+
+```text
+[PREVIEW] {"src":"camera","t":1797800000500,"columns":2,"rows":1,"pixels":"f00abc"}
+```
+
+Optional: the plugins draw the results on it, or on an empty frame without one.
+
+- `pixels`: row by row from the top left, three hex digits each: red, green, blue. It fills the 16:9 frame. At most 4096 pixels;
+  32 by 18 shows a room without showing who is in it well.
+- Print it before the results of the same `t`, and with every frame you describe: its thumbnail needs the same `t`.
+- One a second is plenty, and none while nothing changes. The journal keeps them as long as the rest of the log, so everyone who
+  can read the log can see them. Leave them out where that is too much.
+
 ## Words and sessions
 
 ```text

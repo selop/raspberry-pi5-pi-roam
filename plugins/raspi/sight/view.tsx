@@ -1,5 +1,5 @@
-// What a camera sees: the newest result on an empty frame, the Hailo chip, and the sessions, newest first, each
-// description with its seconds after the frame and the lines said after it. Never a picture.
+// What a camera sees: the newest result on the program's coarse preview, the Hailo chip, and the sessions, newest first, each
+// description with its seconds after the frame and the lines said after it.
 import { IconButton } from "@earendil-works/elanor-react";
 import { withAbortSignal } from "@earendil-works/pi-roam/v1";
 import { ErrorLine, RefreshIcon, type ThingViewProps, useAction, useMessages } from "@earendil-works/pi-roam/v1/web";
@@ -7,7 +7,7 @@ import { createContext, useContext, useEffect, useEffectEvent, useState } from "
 import type { Task } from "../contract.ts";
 import type { SightPlugin } from "./define.ts";
 import { Picture, toneOf } from "./picture.tsx";
-import type { About, Chip, Frame, Result, Say, Session, Sight } from "./schema.ts";
+import type { About, Chip, Frame, Preview, Result, Say, Session, Sight } from "./schema.ts";
 import { UseCaseSwitch } from "./switch.tsx";
 import type { SightMessages } from "./texts.ts";
 import styles from "./view.module.css";
@@ -32,7 +32,7 @@ function Screen({ held, workspace, task }: ScreenProps) {
 	const { t, locale } = useTexts();
 	const { sight } = held.data;
 	if (!sight.ready) return <p className={styles.quiet}>{t("loading")}</p>;
-	const { newest, live, online, sessions } = sight;
+	const { newest, preview, live, online, sessions } = sight;
 	return (
 		<div className={styles.camera} data-camera={live ? "live" : "still"}>
 			{online ? null : <p className={styles.bad}>{t("offline")}</p>}
@@ -47,8 +47,10 @@ function Screen({ held, workspace, task }: ScreenProps) {
 							</span>
 						)}
 					</p>
-					<Found result={newest?.result ?? null} stale={!live} />
-					<p className={styles.quiet}>{t("noPictures")}</p>
+					<Found preview={preview} result={newest?.result ?? null} stale={!live} />
+					<p className={styles.quiet}>
+						{preview === null ? t("noPictures") : t("coarse", preview.columns, preview.rows)}
+					</p>
 					<HailoChip held={held} loaded={sight.loaded} />
 				</div>
 				<section aria-label={t("sessions")} className={styles.sessions}>
@@ -68,10 +70,15 @@ function Screen({ held, workspace, task }: ScreenProps) {
 
 const percent = (value: number) => `${Math.min(Math.max(value, 0), 1) * 100}%`;
 
-type FoundProps = { readonly result: Result | null; readonly small?: boolean; readonly stale?: boolean };
+type FoundProps = {
+	readonly result: Result | null;
+	readonly preview: Preview | null;
+	readonly small?: boolean;
+	readonly stale?: boolean;
+};
 
 /** A frame's result, drawn and in words. */
-function Found({ result, small = false, stale = false }: FoundProps) {
+function Found({ result, preview, small = false, stale = false }: FoundProps) {
 	const { t } = useTexts();
 	const none = t(small ? "unknownFrame" : "noResult");
 	const words =
@@ -85,7 +92,7 @@ function Found({ result, small = false, stale = false }: FoundProps) {
 							t("none"),
 					);
 	return (
-		<Picture label={words} result={result} small={small} stale={stale}>
+		<Picture label={words} preview={preview} result={result} small={small} stale={stale}>
 			{small ? null : <span className={styles.quiet}>{none}</span>}
 		</Picture>
 	);
@@ -212,7 +219,7 @@ function Described({ frame, scale }: { readonly frame: Frame; readonly scale: nu
 	return (
 		<div className={styles.described}>
 			<div className={styles.thumb}>
-				<Found result={frame.result} small />
+				<Found preview={frame.preview} result={frame.result} small />
 				<span className={styles.quiet}>{new Date(frame.t).toLocaleTimeString(locale)}</span>
 			</div>
 			<div className={styles.words}>

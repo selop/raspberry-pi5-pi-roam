@@ -1,7 +1,7 @@
-// What was found in a frame, drawn on an empty 16:9 picture: boxes, people as stick figures, outlines, or how far
-// things are. Never the camera's own picture, which stays on the Raspberry Pi.
-import type { ReactNode } from "react";
-import type { Person, Result, Shape, Thing } from "./schema.ts";
+// What was found in a frame, drawn on a 16:9 picture: boxes, people as stick figures, outlines, or how far things are.
+// Under it the program's preview in a few big pixels, if it prints one; the camera's own picture stays on the Raspberry Pi.
+import { type ReactNode, useEffect, useRef } from "react";
+import type { Person, Preview, Result, Shape, Thing } from "./schema.ts";
 import styles from "./view.module.css";
 
 /** How many colours labels take (`data-tone` in the CSS): a label keeps its own everywhere. */
@@ -14,6 +14,7 @@ export function toneOf(label: string): number {
 
 type PictureProps = {
 	readonly result: Result | null;
+	readonly preview: Preview | null;
 	/** What it shows, in words. */
 	readonly label: string;
 	/** A thumbnail: no labels. */
@@ -23,12 +24,30 @@ type PictureProps = {
 	readonly children?: ReactNode;
 };
 
-export function Picture({ result, label, small = false, stale = false, children }: PictureProps) {
+export function Picture({ result, preview, label, small = false, stale = false, children }: PictureProps) {
 	return (
 		<div aria-label={label} className={styles.frame} data-stale={stale ? "" : undefined} role="img">
+			{preview === null ? null : <Pixels {...preview} />}
 			{result === null ? children : drawn(result, small)}
 		</div>
 	);
+}
+
+/** The preview, a pixel a pixel: the page makes them big. */
+function Pixels({ columns, rows, pixels }: Preview) {
+	const canvas = useRef<HTMLCanvasElement>(null);
+	useEffect(() => {
+		const context = canvas.current?.getContext("2d");
+		if (!context) return;
+		const image = context.createImageData(columns, rows);
+		for (let at = 0; at < columns * rows; at++) {
+			for (let part = 0; part < 3; part++)
+				image.data[at * 4 + part] = Number.parseInt(pixels.charAt(at * 3 + part), 16) * 17;
+			image.data[at * 4 + 3] = 255;
+		}
+		context.putImageData(image, 0, 0);
+	}, [columns, rows, pixels]);
+	return <canvas className={styles.pixels} height={rows} ref={canvas} width={columns} />;
 }
 
 function drawn(result: Result, small: boolean): ReactNode {

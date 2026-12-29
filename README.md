@@ -47,9 +47,9 @@ Agents can read all of it and restart a service.
 
 ![The monitor: CPU, memory and a rising temperature that raises an alarm, the services and their log](plugins/raspi/demo.webp)
 
-**The use cases**: the four that [hailo-apps](https://github.com/hailo-ai/hailo-apps) puts first, one plugin each, live and as
-numbers and text only, never as a picture. Each also shows what a vision model said, how long each step took, and whether the chip
-works, step by step from the HAT to HailoRT. Any program can feed them: [the records](docs/records.md).
+**The use cases**: the four that [hailo-apps](https://github.com/hailo-ai/hailo-apps) puts first, one plugin each, live, drawn
+on a preview in big pixels: the camera's own picture stays on the Raspberry Pi. Each also shows what a vision model said, how long
+each step took, and whether the chip works, step by step from the HAT to HailoRT. Any program can feed them: [the records](docs/records.md).
 
 | Plugin | Shows |
 | --- | --- |

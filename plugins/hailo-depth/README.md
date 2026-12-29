@@ -1,7 +1,8 @@
 # Depth estimation
 
 Shows how far things are from a Raspberry Pi's camera, live, as a coarse map from one ordinary lens: the brighter, the nearer.
-It tells nearer from farther, not metres. Never a picture: only the map leaves the Raspberry Pi.
+It tells nearer from farther, not metres. Of the picture itself, only a preview in big pixels leaves the
+Raspberry Pi, if the camera program prints one.
 
 ![A depth map: a dog in front, the floor rising to the far wall](demo.webp)
 

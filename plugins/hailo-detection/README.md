@@ -1,7 +1,8 @@
 # Object detection
 
 Shows what a detector such as YOLO recognises through a Raspberry Pi's camera, live, as labelled boxes, with what a vision model
-says about a frame and how long each step took. Never a picture: only boxes and text leave the Raspberry Pi.
+says about a frame and how long each step took. Of the picture itself, only a preview in big
+pixels leaves the Raspberry Pi, if the camera program prints one.
 
 ![A dog and a couch in labelled boxes, and the vision model's words](demo.webp)
 

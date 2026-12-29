@@ -3,7 +3,7 @@
 	"name": "selop.hailo-depth",
 	"version": "0.1.0",
 	"title": "Depth estimation",
-	"description": "How far things are from a Raspberry Pi's camera, live, as a coarse map from one ordinary lens. Runs on the Hailo chip of an AI HAT+; never shows a picture.",
+	"description": "How far things are from a Raspberry Pi's camera, live, as a coarse map from one ordinary lens. Runs on the Hailo chip of an AI HAT+; of the picture, only a preview in big pixels.",
 	"icon": "layers",
 	"requires": ["selop.raspi"],
 	"default": "off"
