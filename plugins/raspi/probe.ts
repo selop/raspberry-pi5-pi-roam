@@ -1,9 +1,35 @@
 // The script a watched Pi runs under `sh -s`: nothing is installed there. Pure text, so a test can read it.
-import { HOLDERS } from "./camera-program.ts";
+import { CHIP_READER, HOLDERS } from "./camera-program.ts";
 import type { ServiceName } from "./contract.ts";
 
 /** Seconds between two samples. */
 export const EVERY_S = 5;
+
+/**
+ * The Hailo chip's load, memory and temperature, again and again into a file: one small Python that stays, since starting it for each
+ * sample costs more than asking. It lets the chip go after each look, so it is never in anybody's way. The load jumps from look to look: it
+ * is the mean of the last few. An older chip or HailoRT that can't tell ends it.
+ */
+const CHIP_READER_PY = `
+import os, sys, time
+from hailo_platform import Device
+loads, wrong = [], 0
+while wrong < 5:
+    try:
+        device = Device()
+        try:
+            stats, heat = device.control.query_performance_stats(), device.control.get_chip_temperature()
+        finally:
+            device.release()
+        loads = (loads + [stats.nnc_utilization])[-3:]
+        with open(sys.argv[1] + ".new", "w") as file:
+            print(round(sum(loads) / len(loads), 1), stats.ram_size_used, stats.ram_size_total, round(heat.ts0_temperature, 1), file=file)
+        os.replace(sys.argv[1] + ".new", sys.argv[1])
+        wrong = 0
+    except Exception:
+        wrong += 1
+    time.sleep(${EVERY_S / 3})
+`;
 
 /** `name` in single quotes for a shell (the contract's pattern allows none in it; this holds without it too). */
 export const quoted = (name: string) => `'${name.replaceAll("'", "'\\''")}'`;
@@ -44,7 +70,7 @@ ticks=$(mktemp)
 ${journal}
 # sshd gives this shell a session of its own: kill 0 ends the log follower with it. Without a tty a dropped connection
 # brings no SIGHUP, so the shell dies of SIGPIPE at its next echo; the trap covers that too.
-trap 'trap - EXIT HUP INT TERM PIPE; rm -f "$ticks" "$ticks.new"; kill 0 2>/dev/null' EXIT HUP INT TERM PIPE
+trap 'trap - EXIT HUP INT TERM PIPE; rm -f "$ticks" "$ticks.new" "$ticks.chip" "$ticks.chip.new"; kill 0 2>/dev/null' EXIT HUP INT TERM PIPE
 unit() {
   scope=; [ "$1" = user ] && scope=--user
   props="-p LoadState -p ActiveState -p NRestarts -p ActiveEnterTimestamp"
@@ -77,6 +103,18 @@ hailo() {
   done
   echo "hailo no"
 }
+# What the chip says of itself, while the reader that asks it runs.
+chip() { [ -n "$reader" ] && kill -0 "$reader" 2>/dev/null && [ -s "$ticks.chip" ] && echo "chip $(cat "$ticks.chip")"; }
+# The device the default route goes through, its bytes a second since the sample before, and a Wi-Fi's signal.
+network() {
+  dev=$(ip route show default 2>/dev/null | sed -n 's/.*dev \\([^ ]*\\).*/\\1/p' | head -1)
+  [ -n "$dev" ] && [ -r "/sys/class/net/$dev/statistics/rx_bytes" ] || return
+  passed="$dev $(cat "/sys/class/net/$dev/statistics/rx_bytes" "/sys/class/net/$dev/statistics/tx_bytes" | tr '\\n' ' ')$(cut -d' ' -f1 /proc/uptime)"
+  signal=$(awk -v dev="$dev:" '$1 == dev { print int($4) }' /proc/net/wireless 2>/dev/null)
+  echo "net $(echo "$passed $before" | awk '{ if (NF == 8 && $1 == $5 && $4 > $8 && $2 >= $6 && $3 >= $7)
+    printf "%s %d %d", $1, ($2 - $6) / ($4 - $8), ($3 - $7) / ($4 - $8); else printf "%s - -", $1 }') \${signal:--}"
+  before=$passed
+}
 # A HAT+ made to stack with others is in a folder of its own (hat_type1).
 # The USB sound devices one can record from, as the kernel names them, and whether a program is recording.
 microphones() {
@@ -101,6 +139,12 @@ supply=$(od -An -tu1 /proc/device-tree/chosen/power/max_current 2>/dev/null | aw
 hat=$(cat /proc/device-tree/hat*/product 2>/dev/null | tr '\\0' ';' | sed 's/;$//; s/;/; /g')
 video=none
 asked=0
+before=
+reader=
+if [ "$(hailo)" = "hailo yes" ]; then
+  HAILORT_LOGGER_PATH=NONE python3 -c '${CHIP_READER_PY}' "$ticks.chip" ${CHIP_READER} >/dev/null 2>&1 &
+  reader=$!
+fi
 hz=$(getconf CLK_TCK)
 then=
 while :; do
@@ -119,6 +163,8 @@ while :; do
   echo "supply $supply"
   echo "hat $hat"
   hailo
+  chip
+  network
   microphones
   program
   holders | sed 's/^/holder /'

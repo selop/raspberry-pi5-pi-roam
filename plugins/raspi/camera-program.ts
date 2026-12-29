@@ -56,6 +56,9 @@ export function standingOf(snapshot: Pick<Snapshot, "program" | "holders" | "asi
 	};
 }
 
+/** In the command line of the monitor's own look at the chip (`probe.ts`), which opens it for a moment and is no user of it. */
+export const CHIP_READER = "pi-roam-chip-reader";
+
 /**
  * Shell: `holders` prints who holds the Hailo chip or the camera, one `<user|system> <unit or -> <command>` a line. The desktop's
  * sound and video server looks at cameras without using them.
@@ -63,6 +66,7 @@ export function standingOf(snapshot: Pick<Snapshot, "program" | "holders" | "asi
 export const HOLDERS = `holders() {
   for pid in $(fuser /dev/hailo[0-9]* /dev/h1x-[0-9]* /dev/media* 2>/dev/null | tr ' ' '\\n' | sort -u); do
     case "$(ps -o comm= -p "$pid")" in '' | pipewire* | wireplumber*) continue ;; esac
+    case "$(ps -o args= -p "$pid")" in *${CHIP_READER}*) continue ;; esac
     scope=user
     unit=$(ps -o uunit= -p "$pid" | tr -d ' ')
     case $unit in *.service) ;; *) scope=system; unit=$(ps -o unit= -p "$pid" | tr -d ' ') ;; esac

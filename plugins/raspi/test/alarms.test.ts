@@ -50,6 +50,19 @@ it("the first sample is the baseline: what is wrong then is no news, nor is its 
 	assert.deepEqual(run([online(T0, snap({ temperature: 80 }, 3)), online(T0 + MIN)]), []);
 });
 
+it("a service that is starting or stopping is no fault yet, and no end of one", () => {
+	const seen = (at: number, active: string) => online(T0 + at * MIN, snap({}, 0, active));
+	assert.deepEqual(run([seen(0, "active"), seen(1, "deactivating"), seen(2, "activating"), seen(3, "active")]), []);
+	const failing = run([
+		seen(0, "active"),
+		seen(1, "failed"),
+		seen(2, "activating"),
+		seen(3, "failed"),
+		seen(4, "active"),
+	]);
+	assert.deepEqual(kinds(failing), ["1 +service", "4 -service"]);
+});
+
 it("a service off on purpose is no news: the camera program, and who stood aside while it runs", () => {
 	const camera = (active: string) => ({ name: "pi5-camera", user: true, active, since: null, restarts: 0 });
 	const program = (active: string) => ({ active, options: "", tasks: [], pretend: false });
@@ -111,7 +124,7 @@ it("a service that restarts or stops alarms; a restart from here is marked as pl
 	const restarted = run([online(T0), online(T0 + MIN, snap({}, 1)), online(T0 + 2 * MIN, snap({}, 1))]);
 	assert.deepEqual(kinds(restarted), ["1 +service", "2 -service"]);
 	assert.deepEqual([restarted[0]!.detail, restarted[0]!.planned], ["my-app restarted by itself", false]);
-	const stopping = online(T0 + MIN, snap({}, 0, "deactivating"));
-	assert.equal(run([online(T0), { ...stopping, restartedAt: T0 + 50_000 }])[0]!.planned, true);
-	assert.equal(run([online(T0), stopping])[0]!.detail, "my-app is deactivating");
+	const stopped = online(T0 + MIN, snap({}, 0, "inactive"));
+	assert.equal(run([online(T0), { ...stopped, restartedAt: T0 + 50_000 }])[0]!.planned, true);
+	assert.equal(run([online(T0), stopped])[0]!.detail, "my-app is inactive");
 });

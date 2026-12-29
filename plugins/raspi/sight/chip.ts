@@ -1,4 +1,5 @@
 // Asking a Raspberry Pi for its Hailo chip: the command, and its answer read. Pure.
+import { CHIP_READER } from "../camera-program.ts";
 import { nameOf } from "../parse.ts";
 import type { Chip } from "./schema.ts";
 
@@ -21,7 +22,10 @@ echo "runtime $(hailortcli --version 2>/dev/null | head -1)"
 device=$(ls /dev/hailo[0-9]* /dev/h1x-[0-9]* 2>/dev/null | head -1)
 [ -n "$device" ] || exit 0
 echo "device $device"
-for pid in $(fuser "$device" 2>/dev/null); do echo "user $(ps -o pid=,args= -p "$pid" | cut -c1-200)"; done
+for pid in $(fuser "$device" 2>/dev/null); do
+  case "$(ps -o args= -p "$pid")" in '' | *${CHIP_READER}*) continue ;; esac
+  echo "user $(ps -o pid=,args= -p "$pid" | cut -c1-200)"
+done
 timeout 8 hailortcli fw-control identify 2>&1 | sed 's/^/identify /'
 HAILORT_LOGGER_PATH=NONE timeout 8 python3 -c '
 from hailo_platform import Device

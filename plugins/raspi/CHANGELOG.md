@@ -3,6 +3,9 @@
 ### Added
 
 - First version.
+- Tiles for the Hailo chip's load, memory and temperature, and for the network; without a HAT the last row fills the width.
+- Use cases are turned on and off with a toggle.
+- A service that is starting or stopping raises no alarm.
 - Follows a camera program's live file, for results too fast for the journal.
 - The monitor lists the use cases, each with its button.
 - Use cases are turned on and off with a button: the camera program gets the chip, and whoever had it gets it back.

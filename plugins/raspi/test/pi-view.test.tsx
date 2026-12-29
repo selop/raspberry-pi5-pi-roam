@@ -27,8 +27,14 @@ it("shows the numbers and the log", async () => {
 	page.screen.getByText("Online");
 	page.screen.getByText("51.7 °C");
 	page.screen.getByText("5.08 V");
-	page.screen.getByText(/imx708 · 4608 × 2592/);
+	page.screen.getByText("imx708");
 	page.screen.getByText("in use by camera.py");
+	page.screen.getByText("9 %");
+	page.screen.getByText("4.7 GB of 7.6 GB");
+	page.screen.getByText("47.1 °C");
+	page.screen.getByText("6 kB/s");
+	page.screen.getByText("Wi-Fi strong");
+	assert.equal(page.screen.getAllByRole("term").length, 12, "as many tiles as fill rows of six, four, three and two");
 	page.screen.getByText("raspi · Raspberry Pi 5 Model B Rev 1.1");
 });
 
@@ -46,12 +52,13 @@ it("turns a use case on beside those that run, one switch at a time", async () =
 	const page = await piPage({ over });
 	const list = within(await page.screen.findByRole("region", { name: "Vision use cases" }));
 	const row = (name: string) => within(list.getByRole("listitem", { name }));
-	row("Pose estimation").getByText("On · made up");
-	row("Pose estimation").getByRole("button", { name: "Deactivate" });
-	await page.user.click(row("Depth estimation").getByRole("button", { name: "Activate" }));
+	row("Pose estimation").getByText("made up");
+	row("Pose estimation").getByRole("switch", { checked: true });
+	await page.user.click(row("Depth estimation").getByRole("switch", { checked: false }));
 	await row("Depth estimation").findByText("Switching…");
+	row("Depth estimation").getByRole("switch", { checked: true, busy: true });
 	await waitFor(async () => assert.match(await ranOn(folder), /--task pose,depth/));
 	// The samples here have ended: what was switched isn't confirmed, so nothing else may switch yet.
-	assert.equal(row("Object detection").getByRole<HTMLButtonElement>("button", { name: "Activate" }).disabled, true);
+	assert.equal(row("Object detection").getByRole<HTMLButtonElement>("switch").disabled, true);
 	assert.doesNotMatch(await ranOn(folder), /--task pose,detection/);
 });

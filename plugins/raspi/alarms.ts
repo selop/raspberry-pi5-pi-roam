@@ -17,6 +17,8 @@ const COOLER = 3;
 export const SAG = 4.8;
 /** A camera comes up some seconds after the start: before this a missing one means nothing. */
 export const STARTING_S = 120;
+/** What a service is on its way to another state: no fault yet. */
+const SETTLING: readonly string[] = ["activating", "deactivating", "reloading"];
 /** A restart from here this recent explains a service's alarm. */
 const PLANNED = 3 * MINUTE;
 
@@ -89,13 +91,14 @@ function found(watch: Watch, look: Look, away: Watch["away"]): Partial<Record<Al
 	const meant = (each: Service) =>
 		(sameUnit(each, PROGRAM) && each.active === "inactive") ||
 		(working && sample.aside.some((unit) => sameUnit(unit, each)));
+	const settling = sample.services.some((each) => SETTLING.includes(each.active));
 	const services = sample.services
 		.filter((each) => !meant(each))
 		.flatMap((each) => {
 			const before = watch.restarts?.[keyOf(each)];
 			return [
 				...(before !== undefined && each.restarts > before ? [`${each.name} restarted by itself`] : []),
-				...(each.active === "active" ? [] : [`${each.name} is ${each.active}`]),
+				...(each.active === "active" || SETTLING.includes(each.active) ? [] : [`${each.name} is ${each.active}`]),
 			];
 		});
 	if (sample.cameras !== null && sample.uptime >= STARTING_S) {
@@ -103,7 +106,9 @@ function found(watch: Watch, look: Look, away: Watch["away"]): Partial<Record<Al
 		const gone = watch.cameras.filter((name) => !here.includes(name));
 		wrong.camera = gone.length > 0 ? `${gone.join(", ")} not found any more` : null;
 	}
-	wrong.service = services.length > 0 ? services.join("; ") : null;
+	// While one starts or stops nobody knows how that goes: neither an alarm nor its end.
+	if (services.length > 0) wrong.service = services.join("; ");
+	else if (!settling) wrong.service = null;
 	return wrong;
 }
 

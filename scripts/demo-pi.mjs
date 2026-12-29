@@ -40,6 +40,8 @@ const sample = () => {
 			"supply 5000",
 			"hat Raspberry Pi AI HAT+ 2",
 			"hailo yes",
+			`chip ${(38 + 30 * Math.sin(second / 1.3)).toFixed(1)} ${Math.round(3_600_000 + 150_000 * Math.sin(second / 4))} 7395212 ${(47 + second * 0.2).toFixed(1)}`,
+			`net wlan0 ${Math.round(42_000 + 30_000 * Math.sin(second))} ${Math.round(18_000 + 9000 * Math.cos(second * 1.4))} -48`,
 			"microphones yes",
 			"microphone live USB PnP Sound Device",
 			"cameras yes",

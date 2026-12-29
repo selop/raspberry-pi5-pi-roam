@@ -317,8 +317,9 @@
 	text-decoration: underline;
 }
 
-/* The state at the start, its button at the row's end. */
+/* The toggle at the row's end. */
 .list [data-use-case] > button {
+	order: 1;
 	margin-inline-start: auto;
 }
 

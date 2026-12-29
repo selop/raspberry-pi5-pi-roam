@@ -1,5 +1,4 @@
-// Turning a use case on and off, wherever one shows: how it stands, and the button. What has to stop for it is asked about by name.
-import { Button } from "@earendil-works/elanor-react";
+// Turning a use case on and off, wherever one shows: a toggle, and beside it what the toggle can't say. What has to stop for it is asked about by name.
 import type { WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { ConfirmSheet, ErrorLine, useAction, useMessages, useThing } from "@earendil-works/pi-roam/v1/web";
 import { useEffect, useRef, useState } from "react";
@@ -37,6 +36,8 @@ export function UseCaseSwitch({ workspace, pi, task, live, locked = false, onBus
 	/** The services someone is asked about, as they were when the button was pressed. */
 	const [asked, setAsked] = useState<readonly ServiceName[]>();
 	const [switched, setSwitched] = useState<"no" | "running" | number>("no");
+	/** What it was switched to: the toggle stands there while the Raspberry Pi gets to it. */
+	const [wanted, setWanted] = useState(false);
 	// Until the sample after it: the one from before would switch back what was just switched.
 	const busy = switched === "running" || (typeof switched === "number" && at <= switched);
 	useEffect(() => onBusy?.(busy), [busy, onBusy]);
@@ -48,23 +49,19 @@ export function UseCaseSwitch({ workspace, pi, task, live, locked = false, onBus
 		if (is === "absent") return live === true ? t("useCaseLive") : t("noProgram");
 		if (is === "on")
 			return [
-				t(live === undefined ? "useCaseOn" : live ? "useCaseLive" : "useCaseWaiting"),
+				...(live === undefined ? [] : [t(live ? "useCaseLive" : "useCaseWaiting")]),
 				...(now.snapshot?.program?.pretend === true ? [t("madeUp")] : []),
 			].join(" · ");
 		if (live === true) return t("useCaseLive");
-		return stops.length > 0 ? t("heldBy", names(stops)) : t("useCaseOff");
+		// In a list the toggle is enough: who has to stop is asked when it is pressed.
+		return live === false && stops.length > 0 ? t("heldBy", names(stops)) : "";
 	};
-	const act = t(is === "on" ? "deactivate" : "activate");
-	const button = (onClick?: () => void) => (
-		<Button density="compact" hierarchy="secondary" disabled={locked} onClick={onClick} pending={busy}>
-			{act}
-		</Button>
-	);
 	const run = async (
 		ctx: Parameters<NonNullable<typeof manage>["runUseCases"]>[1],
 		agreed: readonly ServiceName[] = [],
 	) => {
 		setSwitched("running");
+		setWanted(is !== "on");
 		try {
 			await manage!.runUseCases({ tasks: [...next], stops: [...agreed] }, ctx);
 			setSwitched(newest.current);
@@ -75,14 +72,19 @@ export function UseCaseSwitch({ workspace, pi, task, live, locked = false, onBus
 	};
 	return (
 		<div className={styles.switch} data-use-case={task} data-use-case-is={is}>
-			<span className={styles.state} data-live={is === "on" || live === true ? "" : undefined}>
-				{busy ? t("switching") : state()}
-			</span>
-			{manage === undefined || is === "absent" ? null : blocked.length > 0 ? (
-				<span className={styles.state}>{t("blockedBy", blocked.join(", "))}</span>
-			) : (
-				button(() => (stops.length > 0 ? setAsked(stops) : void action.run((ctx) => run(ctx))))
+			{is === "absent" ? null : (
+				<Toggle
+					busy={busy}
+					disabled={locked || manage === undefined || blocked.length > 0}
+					label={t(task)}
+					on={busy ? wanted : is === "on"}
+					onPress={() => (stops.length > 0 ? setAsked(stops) : void action.run((ctx) => run(ctx)))}
+				/>
 			)}
+			<Beside
+				live={!busy && live === true}
+				text={busy ? t("switching") : blocked.length > 0 ? t("blockedBy", blocked.join(", ")) : state()}
+			/>
 			{asked === undefined ? null : (
 				<ConfirmSheet
 					act={t("stopAct")}
@@ -95,5 +97,41 @@ export function UseCaseSwitch({ workspace, pi, task, live, locked = false, onBus
 			{back.length === 0 ? null : <span className={styles.note}>{t("backText", names(back))}</span>}
 			<ErrorLine text={action.error} />
 		</div>
+	);
+}
+
+function Beside({ text, live }: { readonly text: string; readonly live: boolean }) {
+	return text === "" ? null : (
+		<span className={styles.state} data-live={live ? "" : undefined}>
+			{text}
+		</span>
+	);
+}
+
+type ToggleProps = {
+	/** What it turns on. */
+	readonly label: string;
+	readonly on: boolean;
+	readonly busy: boolean;
+	readonly disabled: boolean;
+	readonly onPress: () => void;
+};
+
+/** A round knob that says ON or OFF and stands on that side of its track. */
+function Toggle({ label, on, busy, disabled, onPress }: ToggleProps) {
+	const { t } = useMessages(messages);
+	return (
+		<button
+			aria-busy={busy}
+			aria-checked={on}
+			aria-label={label}
+			className={styles.toggle}
+			disabled={disabled || busy}
+			onClick={onPress}
+			role="switch"
+			type="button"
+		>
+			<span className={styles.knob}>{t(on ? "on" : "off")}</span>
+		</button>
 	);
 }

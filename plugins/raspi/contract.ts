@@ -100,6 +100,10 @@ export const Snapshot = obj({
 	hat: orNull(str()),
 	/** Whether a Hailo chip is on its PCIe bus; `null` while that isn't known. */
 	hailo: orNull(bool()),
+	/** The Hailo chip itself: how busy it was since the sample before, in percent, its own memory and its °C; `null` where it doesn't tell. */
+	chip: orNull(obj({ load: num(), memory: obj({ total: num(), used: num() }), temperature: num() })),
+	/** The way to the network: bytes a second in and out since the sample before, and a Wi-Fi's signal in dBm (`null` for a cable). */
+	network: orNull(obj({ name: str(), down: orNull(num()), up: orNull(num()), signal: orNull(num()) })),
 	/** The USB microphones, and whether something is recording from each now; `null` where the kernel has no sound. */
 	microphones: orNull(arr(obj({ name: str(), live: bool() }))),
 	/** The programs using a camera now. */
@@ -137,6 +141,12 @@ export const Point = obj({
 	throttled: orNull(bool()),
 	/** Whether a program used a camera then. */
 	camera: bool(),
+	/** The Hailo chip: percent busy, percent of its memory used, °C. */
+	chipLoad: orNull(num()),
+	chipMemory: orNull(num()),
+	chipTemperature: orNull(num()),
+	/** Bytes a second over the network, both ways. */
+	network: orNull(num()),
 });
 export type Point = Static<typeof Point>;
 

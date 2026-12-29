@@ -34,7 +34,7 @@ if [ -z "$pretend" ] && [ "$brain" = chip ]; then
       for pid in $(fuser "$device" 2>/dev/null); do
         case "$(ps -o args= -p "$pid")" in *pi5-assistant/assistant.py*) exit 0 ;; esac
         echo "The Hailo chip is in use: $(ps -o args= -p "$pid" | cut -c1-120)" >&2; done; done
-    echo "It thinks on a Hailo-10H that is free. Stop what uses it (a use case: Deactivate), or install with --brain cloud." >&2; exit 1'
+    echo "It thinks on a Hailo-10H that is free. Stop what uses it (use cases: turn them off), or install with --brain cloud." >&2; exit 1'
 fi
 
 ssh -- "$host" 'mkdir -p ~/pi5-assistant/models ~/.config/systemd/user'

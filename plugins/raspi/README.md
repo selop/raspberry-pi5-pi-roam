@@ -28,23 +28,29 @@ One `ssh <host> sh -s` stays open while Pi runs, also with no page open. The scr
 from `/proc`, `/sys`, `systemctl` and `vcgencmd`, and follows the services' journal and a camera program's
 live file ([the records](../../docs/records.md#many-a-second)), so a log line shows within a second (records for programs, `[TAG] {json}`, stay out of the log). After a drop it connects again (2 s, doubling to a minute). Cameras are what `rpicam-hello` lists, asked when the
 kernel's video devices change and once a minute; who uses one, only for programs of the SSH user. What a model doesn't tell (the 5 V supply before
-the Pi 5, a fan) is left out. System services' logs need the SSH user in the `systemd-journal` or `adm` group.
+the Pi 5, a fan) is left out.
+
+The Hailo chip's load, memory and temperature come from HailoRT's Python, on a chip that tells them (Hailo-10H): one small Python, about
+40 MB, runs while the connection is open and asks every 2 s. It lets the chip go after each look, so no program has to wait for it. The network
+is the one the default route goes through.
+
+System services' logs need the SSH user in the `systemd-journal` or `adm` group.
 
 The tiles draw those numbers' last 30 minutes: CPU and memory from 0 to 100 %, the temperature between its own ends (at
 least 10° apart), the 5 V supply from 4.7 to 5.3 V, the fan from 0 to 8000 rpm or its fastest. A dashed line is where an
-alarm starts. Throttling and the camera show a strip, filled while it was throttled or in use; the disk, how full it is.
+alarm starts. The Hailo chip has its load and memory from 0 to 100 %, the network its bytes a second, in and out together. Throttling and the camera show a strip, filled while it was throttled or in use; the disk, how full it is.
 
 The last 30 minutes of numbers and 200 log lines are in memory: they start anew when Pi or this plugin restarts, or
 its settings change. Settings and the last 50 alarms are stored.
 
 ## Turning use cases on and off
 
-With the starter's camera program installed ([`starter/`](../../starter/README.md)), each use case has **Activate** and **Deactivate**, on this
+With the starter's camera program installed ([`starter/`](../../starter/README.md)), each use case has a toggle, on this
 monitor under **Vision use cases**, in its own view and in the list behind the HAT on the [start screen](../workbench/README.md). They run at the same time, sharing the
 chip, and switch one after the other.
 
-Only one program can use the Hailo chip and the camera. If a service of yours does, **Activate** first asks whether to stop it, by name.
-It is noted on the Raspberry Pi (`~/pi5-camera/stood-aside`), and starts again when the last use case is deactivated. Nothing is
+Only one program can use the Hailo chip and the camera. If a service of yours does, turning one on first asks whether to stop it, by name.
+It is noted on the Raspberry Pi (`~/pi5-camera/stood-aside`), and starts again when the last use case is turned off. Nothing is
 stopped but what the question named; a program that is no service never is. If the camera program doesn't stay up, all is put back.
 
 Loading the models takes about 10 seconds. The program isn't set to start with the Raspberry Pi by this, and a service that is

@@ -17,6 +17,8 @@ export const lines = (over: Record<string, string> = {}): string[] =>
 		supply: "5000",
 		hat: "Raspberry Pi AI HAT+ 2",
 		hailo: "yes",
+		chip: "8.7 4632576 7395212 47.1",
+		net: "wlan0 5120 830 -52",
 		program: "inactive --task detection",
 		holder: "user my-agent /usr/bin/python3 /home/pi/agent.py",
 		microphones: "yes",

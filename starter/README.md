@@ -60,7 +60,7 @@ pause for the 5 to 8 seconds it looks: all models share one chip. It also answer
 A camera that sends no frame for 10 seconds ends the program with a line in its log; the service then tries again.
 
 Only one program can hold the chip or the camera at a time. Once it is installed, the plugins'
-**Activate** buttons switch between this program and yours: [how](../plugins/raspi/README.md#turning-use-cases-on-and-off).
+toggles switch between this program and yours: [how](../plugins/raspi/README.md#turning-use-cases-on-and-off).
 
 ## Make it yours
 
@@ -92,7 +92,7 @@ Then add `pi5-assistant` to the monitor's user services.
 
 - **What to expect**: 3 to 5 seconds from your last word to the answer, 0.9 of them to be sure you are done. The model on the chip is small:
   it is often wrong, knows nothing of today but the date, and is of no use in German. For `--language de`, take `--brain cloud`.
-- **One chip**: only one program can hold it. **Activate** on a use case asks to stop the assistant, and starts it again after the last one.
+- **One chip**: only one program can hold it. Turning a use case on asks to stop the assistant, and turning the last one off starts it again.
   With `--brain cloud` both run.
 - **The key** for `--brain cloud` is a line `ANTHROPIC_API_KEY=…` in `~/pi5-assistant/secrets.env` on the Raspberry Pi. What you say goes to
   Claude as text; sound never leaves the Raspberry Pi. What you said and heard is in its log, for whoever may read that.

@@ -82,6 +82,24 @@ function camera(value: string): NonNullable<Snapshot["cameras"]>[number] | undef
 	return match === null ? undefined : { name: match[1]!, size: match[2]?.replace("x", " × ") ?? null };
 }
 
+/** `8.5 4632576 7395212 47.1`: percent busy, KiB of its memory used and in all, °C. */
+function chipOf(value: string): Snapshot["chip"] {
+	const [load, used, total, temperature] = value.split(" ").map(Number);
+	if (![load, used, total, temperature].every((each) => Number.isFinite(each)) || !(total! > 0)) return null;
+	return {
+		load: tenth(load!),
+		memory: { total: total! * 1024, used: used! * 1024 },
+		temperature: tenth(temperature!),
+	};
+}
+
+/** `wlan0 5120 830 -52`: its name, bytes a second in and out, and the signal; `-` for what isn't known. */
+function networkOf(value: string): Snapshot["network"] {
+	const [name = "", ...rest] = value.split(" ");
+	const [down = null, up = null, signal = null] = rest.map((each) => (/^-?\d+$/.test(each) ? Number(each) : null));
+	return name === "" ? null : { name, down, up, signal };
+}
+
 /** A sample, its CPU measured against `before`, and its own counters for the next. */
 export function parseBlock({ at, lines }: Block, before?: Cpu): { snapshot: Snapshot; cpu: Cpu | undefined } {
 	const values = new Map<string, string>();
@@ -149,6 +167,8 @@ export function parseBlock({ at, lines }: Block, before?: Cpu): { snapshot: Snap
 			cameras: values.has("cameras") ? cameras : null,
 			hat: text("hat") === "" ? null : text("hat"),
 			hailo: values.has("hailo") ? text("hailo") === "yes" : null,
+			chip: chipOf(text("chip")),
+			network: networkOf(text("net")),
 			microphones: values.has("microphones") ? microphones : null,
 			cameraUsers: [...users],
 			program,

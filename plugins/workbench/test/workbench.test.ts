@@ -207,12 +207,12 @@ it("turns a use case on from the HAT, after asking whom to stop", { skip: BROWSE
 	await browser.wait(`document.querySelector("[data-workbench-load]")`);
 	await browser.click("[data-workbench-part=hat] button");
 	const pose = "[data-workbench-choice=pose] [data-use-case]";
-	await browser.wait(`document.querySelector("${pose}")?.textContent.includes("Off: my-agent uses the chip")`);
+	await browser.wait(`document.querySelector("${pose} [role=switch][aria-checked=false]") !== null`);
 	assert.equal(await browser.evaluate(`document.querySelectorAll("[data-use-case] button").length`), 4);
 	await browser.click(`${pose} button`);
 	await browser.wait(`document.body.textContent.includes("Stop my-agent?")`);
 	assert.equal(await browser.evaluate(`document.querySelectorAll("[data-workbench-choice]").length`), 4, "still open");
-	const confirm = `[...document.querySelectorAll("button")].find((each) => each.textContent === "Stop and activate")`;
+	const confirm = `[...document.querySelectorAll("button")].find((each) => each.textContent === "Stop and turn on")`;
 	await browser.evaluate(`${confirm}.click()`);
 	while (!(await ranOn(folder!)).includes("--task pose")) await setTimeout(50);
 	await browser.wait(`!document.body.textContent.includes("Stop my-agent?")`);

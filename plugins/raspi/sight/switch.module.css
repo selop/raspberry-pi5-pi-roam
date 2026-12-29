@@ -26,3 +26,88 @@
 .note {
 	flex-basis: 100%;
 }
+
+/* A track with a knob wider than it: green on the right, red on the left. */
+.toggle {
+	--knob: 2rem;
+	position: relative;
+	flex: none;
+	inline-size: calc(var(--knob) * 2);
+	block-size: var(--knob);
+	padding: 0;
+	border: 0;
+	border-radius: var(--semantic-dimension-radius-full);
+	background: none;
+	cursor: pointer;
+}
+
+.toggle::before {
+	content: "";
+	position: absolute;
+	inset-block: 30%;
+	inset-inline: 0;
+	border-radius: inherit;
+	background: var(--semantic-color-background-fill-primary-negative);
+	opacity: 0.4;
+}
+
+.knob {
+	position: absolute;
+	inset-block-start: 0;
+	inset-inline-start: 0;
+	display: grid;
+	place-items: center;
+	inline-size: var(--knob);
+	block-size: var(--knob);
+	border-radius: 50%;
+	background: var(--semantic-color-background-fill-primary-negative);
+	box-shadow: var(--semantic-shadow-sticky);
+	color: var(--semantic-color-text-on-primary-fill);
+	font: var(--semantic-typography-ui-tertiary);
+	font-size: 0.625rem;
+	font-weight: var(--semantic-font-weight-emphasis);
+	transition: inset-inline-start 0.18s ease-out;
+}
+
+.toggle[aria-checked="true"]::before,
+.toggle[aria-checked="true"] > .knob {
+	background: var(--semantic-color-background-fill-primary-positive);
+}
+
+.toggle[aria-checked="true"] > .knob {
+	inset-inline-start: var(--knob);
+}
+
+.toggle:focus-visible {
+	outline: 2px solid var(--semantic-color-border-information);
+	outline-offset: 2px;
+}
+
+.toggle:disabled {
+	cursor: default;
+	opacity: 0.5;
+}
+
+.toggle[aria-busy="true"] {
+	opacity: 1;
+}
+
+.toggle[aria-busy="true"] > .knob {
+	animation: working 1s ease-in-out infinite alternate;
+}
+
+@keyframes working {
+	to {
+		opacity: 0.55;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.knob {
+		transition: none;
+	}
+
+	.toggle[aria-busy="true"] > .knob {
+		animation: none;
+	}
+}

@@ -88,7 +88,7 @@ Offer the starter voice assistant (I press **Talk** in Pi, ask, and it answers a
 | anything less | `starter/install-assistant.sh HOST --pretend`: made-up talk, to see the plugin work now |
 
 The camera program and an assistant that thinks on the chip can both be installed, but only one at a time runs. Say so, and ask which
-one is to run at the end; **Activate** on a use case later stops the assistant after asking, and **Deactivate** brings it back.
+one is to run at the end; turning a use case on later stops the assistant after asking, and turning the last one off brings it back.
 
 A service of mine that is stopped now but starts with the Raspberry Pi may want the camera or the chip too: ask me, before the program
 and it meet at the next start.

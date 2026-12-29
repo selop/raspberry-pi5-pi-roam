@@ -22,7 +22,7 @@ export const messages = speechPlugin.messages({
 			"To talk from here, install the starter's assistant (starter/install-assistant.sh) and add its service pi5-assistant to the monitor.",
 		stopCamera: "Stop the camera views?",
 		stopCameraText:
-			"Only one program can use the Hailo chip. The camera views stop, and the assistant starts. Activate a view to have them back.",
+			"Only one program can use the Hailo chip. The camera views stop, and the assistant starts. Turn a view on to have them back.",
 		stopCameraAct: "Stop them and start",
 		notListening:
 			"No assistant takes this button: the starter's isn't running, is still loading, or another program answers here.",

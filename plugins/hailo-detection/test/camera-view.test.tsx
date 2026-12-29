@@ -76,17 +76,17 @@ it("shows what the live file says while the journal says nothing new", async () 
 	page.screen.getByText(/A preview of 1 × 1 pixels/);
 });
 
-it("is turned on with a button, which names who has to stop for it", async () => {
+it("is turned on with a toggle, which names who has to stop for it", async () => {
 	const page = await cameraPage({ answers: { SEES: "", "0x1e60": CHIP } });
 	await page.screen.findByText("Off: my-agent uses the chip");
-	(await page.screen.findByRole("button", { name: "Activate" })).click();
+	(await page.screen.findByRole("switch", { name: "Object detection", checked: false })).click();
 	const dialog = await page.screen.findByRole("dialog", { name: "Stop my-agent?" });
 	await waitFor(() => {
 		const { left, right, top, bottom } = dialog.getBoundingClientRect();
 		assert.ok(Math.abs(left + right - innerWidth) < 4 && Math.abs(top + bottom - innerHeight) < 4, "in the middle");
 	});
 	assert.ok(!(await ranOn(folder)).includes("agreed="), "nothing happens before the answer");
-	page.screen.getByRole("button", { name: "Stop and activate" }).click();
+	page.screen.getByRole("button", { name: "Stop and turn on" }).click();
 	while (!(await ranOn(folder)).includes("--task detection")) await new Promise((done) => setTimeout(done, 50));
 });
 
@@ -94,6 +94,6 @@ it("is turned off again, and says who gets the chip back", async () => {
 	const over = { program: "active --task detection --pretend", holder: "user pi5-camera python3 camera.py" };
 	const page = await cameraPage({ over, answers: { SEES: "", "0x1e60": CHIP } });
 	await page.screen.findByText("On, nothing recognised yet · made up");
-	(await page.screen.findByRole("button", { name: "Deactivate" })).click();
+	(await page.screen.findByRole("switch", { name: "Object detection", checked: true })).click();
 	while (!(await ranOn(folder)).includes("back stood-aside")) await new Promise((done) => setTimeout(done, 50));
 });

@@ -94,7 +94,7 @@ export function serveMonitor(host: FacetHost<PiRoamPrincipal>): void {
 							now.set({ status: "online", down: null, error: null, snapshot });
 							const { total, used } = snapshot.memory;
 							const memory = total === 0 ? 0 : Math.round((used / total) * 1000) / 10;
-							const { cpu: busy, temperature, voltage, fan, throttled, cameraUsers } = snapshot;
+							const { cpu: busy, temperature, voltage, fan, throttled, cameraUsers, chip, network } = snapshot;
 							const point: Point = {
 								cpu: busy,
 								memory,
@@ -103,6 +103,11 @@ export function serveMonitor(host: FacetHost<PiRoamPrincipal>): void {
 								fan,
 								throttled: throttled === null ? null : throttled.now.length > 0,
 								camera: cameraUsers.length > 0,
+								chipLoad: chip?.load ?? null,
+								chipMemory:
+									chip === null ? null : Math.round((chip.memory.used / chip.memory.total) * 1000) / 10,
+								chipTemperature: chip?.temperature ?? null,
+								network: network === null || network.down === null ? null : network.down + (network.up ?? 0),
 							};
 							history.set([...history.value, point].slice(-HISTORY_MAX));
 							look(snapshot);

@@ -43,13 +43,15 @@
 }
 
 .numbers {
-	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+	display: flex;
+	flex-wrap: wrap;
 	gap: var(--semantic-dimension-space-gap-small);
 }
 
+/* Equal in a full row; a last row with fewer fills the width. */
 .number {
 	display: flex;
+	flex: 1 1 12rem;
 	flex-direction: column;
 	gap: var(--semantic-dimension-space-gap-x-small);
 	min-inline-size: 0;
@@ -102,7 +104,7 @@
 	grid-template-columns: minmax(8rem, 12rem) minmax(0, 1fr);
 	align-items: center;
 	gap: var(--semantic-dimension-space-gap-small);
-	min-block-size: 2.25rem;
+	min-block-size: 2.75rem;
 }
 
 .figure {

@@ -15,7 +15,7 @@ import { SAG } from "./alarms.ts";
 import type { LogLine, PiKind, Point, Service, Snapshot } from "./contract.ts";
 import { around } from "./graph-shapes.ts";
 import { Bar, Line, Strip } from "./graphs.tsx";
-import { CameraIcon, DiskIcon, FanIcon, RamIcon, SpeedIcon, ThermostatIcon } from "./icons.tsx";
+import { CameraIcon, ChipIcon, DiskIcon, FanIcon, NetworkIcon, RamIcon, SpeedIcon, ThermostatIcon } from "./icons.tsx";
 import { messages } from "./messages.ts";
 import styles from "./pi-view.module.css";
 import { UseCases } from "./use-cases.tsx";
@@ -116,13 +116,21 @@ const VOLTS = { from: 4.7, to: 5.3 };
 const RPM = 8000;
 /** The least °C between the temperature tile's ends. */
 const DEGREES = 10;
+/** The least bytes a second at the network tile's top, so that a quiet line stays low. */
+const BUSY = 100_000;
+/** A Wi-Fi's signal in dBm from which it is strong, and from which it will do. */
+const STRONG = -60;
+const FAIR = -75;
 
 function Numbers({ snapshot, history, hot = Number.POSITIVE_INFINITY }: NumbersProps) {
 	const { t } = useMessages(messages);
-	const { cpu, load, memory, temperature, throttled, voltage, fan, disk, cameras, cameraUsers } = snapshot;
+	const { cpu, load, memory, temperature, throttled, voltage, fan, disk, cameras, cameraUsers, chip, network } =
+		snapshot;
 	const slowed = throttled !== null && throttled.now.length > 0;
 	const temperatures = history.map((point) => point.temperature);
 	const fans = history.map((point) => point.fan);
+	const chipTemperatures = history.map((point) => point.chipTemperature);
+	const traffic = history.map((point) => point.network);
 	return (
 		<dl className={styles.numbers}>
 			<Figure
@@ -183,6 +191,28 @@ function Numbers({ snapshot, history, hot = Number.POSITIVE_INFINITY }: NumbersP
 					value={`${fan} rpm`}
 				/>
 			)}
+			{chip === null ? null : (
+				<>
+					<Figure
+						graph={<Line from={0} to={100} values={history.map((point) => point.chipLoad)} />}
+						icon={<ChipIcon size={ICON} />}
+						label={t("chipLoad")}
+						value={`${Math.round(chip.load)} %`}
+					/>
+					<Figure
+						graph={<Line from={0} to={100} values={history.map((point) => point.chipMemory)} />}
+						icon={<RamIcon size={ICON} />}
+						label={t("chipMemory")}
+						value={t("of", formatBytes(chip.memory.used), formatBytes(chip.memory.total))}
+					/>
+					<Figure
+						graph={<Line {...around(chipTemperatures, DEGREES)} values={chipTemperatures} />}
+						icon={<ThermostatIcon size={ICON} />}
+						label={t("chipTemperature")}
+						value={`${chip.temperature} °C`}
+					/>
+				</>
+			)}
 			{cameras === null ? null : (
 				<Figure
 					graph={cameras.length === 0 ? null : <Strip values={history.map((point) => point.camera)} />}
@@ -195,10 +225,26 @@ function Numbers({ snapshot, history, hot = Number.POSITIVE_INFINITY }: NumbersP
 								? t("cameraFree")
 								: t("cameraUsed", cameraUsers.join(", "))
 					}
-					value={
-						cameras.map(({ name, size }) => (size === null ? name : `${name} · ${size}`)).join(", ") ||
-						t("noCamera")
+					value={cameras.map(({ name }) => name).join(", ") || t("noCamera")}
+					title={cameras.map(({ name, size }) => (size === null ? name : `${name} · ${size}`)).join(", ")}
+				/>
+			)}
+			{network === null ? null : (
+				<Figure
+					graph={<Line from={0} to={Math.max(BUSY, ...traffic.map((bytes) => bytes ?? 0))} values={traffic} />}
+					icon={<NetworkIcon size={ICON} />}
+					label={t("network")}
+					note={
+						network.signal === null
+							? network.name
+							: t(network.signal >= STRONG ? "wifiStrong" : network.signal >= FAIR ? "wifiFair" : "wifiWeak")
 					}
+					title={
+						network.down === null
+							? network.name
+							: t("traffic", `${formatBytes(network.down)}/s`, `${formatBytes(network.up ?? 0)}/s`)
+					}
+					value={network.down === null ? "…" : `${formatBytes(network.down + (network.up ?? 0))}/s`}
 				/>
 			)}
 			<Figure
@@ -219,17 +265,19 @@ type FigureProps = {
 	readonly value: string;
 	readonly note?: string;
 	readonly bad?: boolean;
+	/** The rest of it, for whoever points at the value. */
+	readonly title?: string;
 	readonly graph: ReactNode;
 };
 
-function Figure({ icon, label, value, note, bad = false, graph }: FigureProps) {
+function Figure({ icon, label, value, note, bad = false, title, graph }: FigureProps) {
 	return (
 		<div className={styles.number} data-bad={bad ? "" : undefined}>
 			<dt className={styles.label}>
 				{icon}
 				{label}
 			</dt>
-			<dd className={bad ? styles.bad : undefined}>
+			<dd className={bad ? styles.bad : undefined} title={title}>
 				{value} {note === undefined ? null : <span className={styles.quiet}>{note}</span>}
 			</dd>
 			<dd className={styles.graph}>{graph}</dd>

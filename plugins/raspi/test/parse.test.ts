@@ -28,6 +28,8 @@ describe("a sample", () => {
 			cameras: [{ name: "imx708", size: "4608 × 2592" }],
 			hat: "Raspberry Pi AI HAT+ 2",
 			hailo: true,
+			chip: { load: 8.7, memory: { total: 7395212 * 1024, used: 4632576 * 1024 }, temperature: 47.1 },
+			network: { name: "wlan0", down: 5120, up: 830, signal: -52 },
 			microphones: [{ name: "USB PnP Sound Device", live: true }],
 			cameraUsers: ["camera.py"],
 			program: { active: "inactive", options: "--task detection", tasks: ["detection"], pretend: false },
@@ -59,6 +61,13 @@ describe("a sample", () => {
 			[null, null, null, null, null],
 		);
 	});
+});
+
+it("tells what the chip and the network don't say", () => {
+	const at = (...only: string[]) => parseBlock({ at: 1, lines: only }).snapshot;
+	assert.deepEqual([at().chip, at("chip ").chip, at("chip 1 2").chip], [null, null, null]);
+	assert.deepEqual(at("net eth0 - - -").network, { name: "eth0", down: null, up: null, signal: null });
+	assert.equal(at().network, null);
 });
 
 it("reads who holds the chip and who stood aside for it", () => {
