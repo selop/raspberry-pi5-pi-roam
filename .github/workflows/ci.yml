@@ -19,8 +19,27 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: false
       - run: npm ci --ignore-scripts
       - run: npm run check
       - run: npm test
       - run: npm run test:models
+  # Each opens the real app in Chrome, which is slow here: the files are shared out.
+  page:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --ignore-scripts
       - run: npm run test:page
+        env:
+          NODE_OPTIONS: --test-shard=${{ matrix.shard }}/4
