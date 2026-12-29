@@ -50,6 +50,19 @@ it("the first sample is the baseline: what is wrong then is no news, nor is its 
 	assert.deepEqual(run([online(T0, snap({ temperature: 80 }, 3)), online(T0 + MIN)]), []);
 });
 
+it("a service off on purpose is no news: the camera program, and who stood aside while it runs", () => {
+	const camera = (active: string) => ({ name: "pi5-camera", user: true, active, since: null, restarts: 0 });
+	const program = (active: string) => ({ active, options: "", tasks: [], pretend: false });
+	const agent = { name: "my-app", user: true, active: "inactive", since: null, restarts: 0 };
+	const aside = [{ name: "my-app", user: true }];
+	const seen = (at: number, over: Partial<Snapshot>) => online(T0 + at * MIN, snap(over));
+	const on = { services: [camera("active"), agent], program: program("active"), aside };
+	assert.deepEqual(run([seen(0, { services: [camera("inactive")] }), seen(1, on)]), []);
+	const gone = { services: [camera("inactive"), agent], program: program("inactive"), aside };
+	assert.deepEqual(kinds(run([seen(0, on), seen(1, gone)])), ["1 +service"]);
+	assert.deepEqual(kinds(run([seen(0, on), seen(1, { ...on, services: [camera("failed")] })])), ["1 +service"]);
+});
+
 it("a drop alarms after 10 minutes awake, once, and clears", () => {
 	assert.deepEqual(run([online(T0), ...looks(T0 + MIN, T0 + 10 * MIN, T0 + MIN), online(T0 + 11 * MIN)]), []);
 	const long = run([online(T0), ...looks(T0 + MIN, T0 + 20 * MIN, T0 + MIN), online(T0 + 21 * MIN)]);

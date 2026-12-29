@@ -2,13 +2,14 @@
 // scene is drawn at the top of the start block, in place of Pi's mark, or under the composer should that block be gone.
 // The picture is for the eye and the mouse: what one can do is in the labels, which are links and buttons.
 
-import { Button, IconButton, Menu } from "@earendil-works/elanor-react";
+import { Button, IconButton } from "@earendil-works/elanor-react";
 import { type AnyKind, bool, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import {
 	AddThing,
 	CompressIcon,
 	createPortal,
 	OpenInFullIcon,
+	Popover,
 	plugin,
 	useLinks,
 	useMessages,
@@ -28,7 +29,8 @@ import {
 	useState,
 } from "react";
 import { SAG } from "../raspi/alarms.ts";
-import { type Now, type PiId, PiKind } from "../raspi/contract.ts";
+import { type Now, type PiId, PiKind, type Task } from "../raspi/contract.ts";
+import { UseCaseSwitch } from "../raspi/sight/switch.tsx";
 import { attachedOf } from "./attached.ts";
 import { ChipHold, type ChipNow } from "./chip-hold.tsx";
 import { closeUp, WHOLE } from "./frame.ts";
@@ -122,6 +124,7 @@ function Workbench({ place }: { readonly place: WorkspaceId }) {
 		// Without a label of their own, the others lead where the Raspberry Pi does.
 		(way(part) ?? way("pi"))?.click();
 	};
+	const watched = targets?.pi[0]?.kind === "open" ? targets.pi[0].found : undefined;
 	const label = (part: Part, state: ReactNode): ReactNode => (
 		<div
 			className={styles.label}
@@ -130,7 +133,12 @@ function Workbench({ place }: { readonly place: WorkspaceId }) {
 			onPointerEnter={() => setOver(part)}
 			onPointerLeave={() => setOver(undefined)}
 		>
-			<Way head={part === "hat" ? <OnChip chip={chip} /> : null} onMake={setAdding} targets={targets?.[part]}>
+			<Way
+				head={part === "hat" ? <OnChip chip={chip} /> : null}
+				onMake={setAdding}
+				pi={part === "hat" ? watched : undefined}
+				targets={targets?.[part]}
+			>
 				<span className={styles.title}>{t(compact ? SHORT[part] : part)}</span>
 				<span className={styles.state}>{state}</span>
 			</Way>
@@ -239,15 +247,18 @@ function useCompact(element: RefObject<HTMLElement | null>): boolean {
 	return compact;
 }
 
-/** A part's label as the way to its plugin: a link to the one there is, the make of a missing one, a menu of several. */
+/** A part's label as the way to its plugin: a link to the one there is, the make of a missing one, a list of several. */
 function Way({
 	head,
+	pi,
 	targets,
 	onMake,
 	children,
 }: {
-	/** What stands over the choices of a menu. */
+	/** What stands over the choices. */
 	readonly head: ReactNode;
+	/** The Raspberry Pi whose use cases can be turned on and off here. */
+	readonly pi: Found | undefined;
 	readonly targets: readonly Target[] | undefined;
 	readonly onMake: (kind: AnyKind) => void;
 	readonly children: ReactNode;
@@ -277,37 +288,53 @@ function Way({
 			</button>
 		);
 	return (
-		<Menu.Root>
-			<Menu.Trigger className={styles.way}>{children}</Menu.Trigger>
-			<Menu.Portal>
-				<Menu.Positioner align="start">
-					<Menu.Popup>
+		<Popover.Root>
+			<Popover.Trigger className={styles.way}>{children}</Popover.Trigger>
+			<Popover.Portal>
+				<Popover.Positioner align="start">
+					<Popover.Popup className={styles.choices}>
 						{head}
-						{[first, ...more].map((target) => {
-							if (target.kind === "open") {
+						<ul className={styles.list}>
+							{[first, ...more].map((target) => {
 								const several = [first, ...more].filter((each) => each.of === target.of).length > 1;
+								const name =
+									target.kind === "open" && several ? `${t(target.of)}: ${target.found.name}` : t(target.of);
+								const task = TASK_OF[target.of];
 								return (
-									<Menu.LinkItem href={href(target.found)} key={target.found.thing}>
-										{several ? `${t(target.of)}: ${target.found.name}` : t(target.of)}
-									</Menu.LinkItem>
+									<li
+										data-workbench-choice={target.of}
+										key={target.kind === "open" ? target.found.thing : target.of}
+									>
+										{target.kind === "open" ? (
+											<a href={href(target.found)}>{name}</a>
+										) : target.kind === "make" ? (
+											<button onClick={() => onMake(target.make)} type="button">
+												{t("setUp", name)}
+											</button>
+										) : (
+											<span>{name}</span>
+										)}
+										{pi === undefined || task === undefined ? null : (
+											<UseCaseSwitch pi={pi.thing as PiId} task={task} workspace={pi.workspace} />
+										)}
+									</li>
 								);
-							}
-							return (
-								<Menu.Item
-									disabled={target.kind === "none"}
-									key={target.of}
-									onClick={() => (target.kind === "make" ? onMake(target.make) : undefined)}
-								>
-									{target.kind === "make" ? t("setUp", t(target.of)) : t(target.of)}
-								</Menu.Item>
-							);
-						})}
-					</Menu.Popup>
-				</Menu.Positioner>
-			</Menu.Portal>
-		</Menu.Root>
+							})}
+						</ul>
+					</Popover.Popup>
+				</Popover.Positioner>
+			</Popover.Portal>
+		</Popover.Root>
 	);
 }
+
+/** The camera program's use case behind each choice, which its button turns on and off. */
+const TASK_OF: Readonly<Partial<Record<Target["of"], Task>>> = {
+	detection: "detection",
+	pose: "pose",
+	segmentation: "segmentation",
+	depth: "depth",
+};
 
 const gigabytes = (bytes: number, locale: string | undefined): string =>
 	(bytes / 1e9).toLocaleString(locale, { maximumFractionDigits: 1 });
@@ -343,25 +370,22 @@ function HatState({ chip: { models, memory }, compact }: { readonly chip: ChipNo
 	);
 }
 
-/** Every model on the chip, over the menu's choices. */
+/** Every model on the chip, over the choices. */
 function OnChip({ chip }: { readonly chip: ChipNow | null }) {
 	const { t } = useMessages(messages);
 	const models = chip?.models ?? [];
 	if (models.length === 0) return null;
 	return (
-		<>
-			<Menu.Group>
-				<Menu.GroupLabel>{t("onChip")}</Menu.GroupLabel>
-				<ul className={styles.models} data-workbench-models="">
-					{models.map(({ name, language }) => (
-						<li data-language={language ? "" : undefined} key={name}>
-							{name}
-						</li>
-					))}
-				</ul>
-			</Menu.Group>
-			<Menu.Separator />
-		</>
+		<div className={styles.onChip}>
+			<p>{t("onChip")}</p>
+			<ul className={styles.models} data-workbench-models="">
+				{models.map(({ name, language }) => (
+					<li data-language={language ? "" : undefined} key={name}>
+						{name}
+					</li>
+				))}
+			</ul>
+		</div>
 	);
 }
 

@@ -1,5 +1,8 @@
 // What the probe prints, as the shapes the contract declares. Pure.
-import type { LogLine, Service, Snapshot } from "./contract.ts";
+
+import { checkValue } from "@earendil-works/pi-roam/v1";
+import { tasksOf } from "./camera-program.ts";
+import { type LogLine, type Service, ServiceName, type Snapshot, Task } from "./contract.ts";
 
 /** One sample's lines, between `@@begin <epoch>` and `@@end`. */
 export type Block = { readonly at: number; readonly lines: string[] };
@@ -58,6 +61,12 @@ function service(value: string): Service | undefined {
 	};
 }
 
+/** `user my-app` as a unit; `undefined` for `-`, or a name systemd doesn't have. */
+function unitOf(scope: string | undefined, name = ""): ServiceName | undefined {
+	const unit = { name, user: scope === "user" };
+	return checkValue(ServiceName, unit) === undefined ? unit : undefined;
+}
+
 /** A program by its short name: the script for an interpreter's (`python see.py`), else the program itself. */
 export function nameOf(args: string): string {
 	const words = args.split(/\s+/);
@@ -81,6 +90,9 @@ export function parseBlock({ at, lines }: Block, before?: Cpu): { snapshot: Snap
 	const cameras: NonNullable<Snapshot["cameras"]> = [];
 	const microphones: NonNullable<Snapshot["microphones"]> = [];
 	const users = new Set<string>();
+	let program: Snapshot["program"] = null;
+	const holders: Snapshot["holders"] = [];
+	const aside: Snapshot["aside"] = [];
 	for (const line of lines) {
 		const space = line.indexOf(" ");
 		const key = space < 0 ? line : line.slice(0, space);
@@ -97,6 +109,17 @@ export function parseBlock({ at, lines }: Block, before?: Cpu): { snapshot: Snap
 		} else if (key === "microphone") {
 			const match = /^(live|quiet) (.+)$/.exec(value);
 			if (match) microphones.push({ name: match[2]!, live: match[1] === "live" });
+		} else if (key === "program") {
+			const at = `${value} `.indexOf(" ");
+			const options = value.slice(at + 1).trim();
+			const tasks = tasksOf(options).filter((task): task is Task => checkValue(Task, task) === undefined);
+			program = { active: value.slice(0, at), options, tasks, pretend: options.includes("--pretend") };
+		} else if (key === "holder") {
+			const [scope, name, ...command] = value.split(" ");
+			holders.push({ unit: unitOf(scope, name) ?? null, command: nameOf(command.join(" ")) });
+		} else if (key === "aside") {
+			const unit = unitOf(...(value.split(" ") as [string, string?]));
+			if (unit !== undefined) aside.push(unit);
 		} else if (key === "camerauser") {
 			if (value !== "") users.add(nameOf(value));
 		} else values.set(key, value);
@@ -128,6 +151,9 @@ export function parseBlock({ at, lines }: Block, before?: Cpu): { snapshot: Snap
 			hailo: values.has("hailo") ? text("hailo") === "yes" : null,
 			microphones: values.has("microphones") ? microphones : null,
 			cameraUsers: [...users],
+			program,
+			holders,
+			aside,
 			processes,
 			services,
 		},

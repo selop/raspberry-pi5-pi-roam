@@ -3,6 +3,7 @@
 ### Added
 
 - First version.
+- Use cases are turned on and off with a button: the camera program gets the chip, and whoever had it gets it back.
 - A sample says which USB microphones there are, and whether something is recording.
 - A sample says how many ampere the power supply offers (Pi 5).
 - A sample says which HAT is on the Raspberry Pi, and whether a Hailo chip is on its PCIe bus.

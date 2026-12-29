@@ -59,6 +59,10 @@ const SETTINGS = {
 export const Settings = obj(SETTINGS);
 export type Settings = Static<typeof Settings>;
 
+/** A use case of the starter's camera program, as its `--task` has it. */
+export const Task = oneOf("detection", "pose", "segmentation", "depth");
+export type Task = Static<typeof Task>;
+
 export const Service = obj({
 	name: str(),
 	user: bool(),
@@ -100,6 +104,12 @@ export const Snapshot = obj({
 	microphones: orNull(arr(obj({ name: str(), live: bool() }))),
 	/** The programs using a camera now. */
 	cameraUsers: arr(str()),
+	/** The starter's camera program (`pi5-camera`): its unit's state and its options; `null` when it isn't installed. */
+	program: orNull(obj({ active: str(), options: str(), tasks: arr(Task), pretend: bool() })),
+	/** Who holds the Hailo chip or the camera, and the unit it belongs to; `null` for a program that is no service. */
+	holders: arr(obj({ unit: orNull(ServiceName), command: str() })),
+	/** The services the camera program took the chip from: they start again when its last use case is turned off. */
+	aside: arr(ServiceName),
 	/** The busiest processes, in percent of one core. */
 	processes: arr(obj({ pid: int(), cpu: num(), command: str() })),
 	services: arr(Service),
@@ -165,6 +175,11 @@ export const PiKind = raspiPlugin.thing("pi", {
 		configure: method(obj({ host: opt(SETTINGS.host), services: opt(SETTINGS.services), hot: opt(SETTINGS.hot) })),
 		/** Restarts one watched service; needs the server's machine too. */
 		restart: method(ServiceName),
+		/**
+		 * Has the starter's camera program run these use cases, and no other; none hands the chip back. `stops`: the services
+		 * that may be stopped for it. Another one holding the chip or the camera refuses it. Needs the server's machine too.
+		 */
+		runUseCases: method(obj({ tasks: arr(Task, { max: 4 }), stops: arr(ServiceName, { max: 10 }) })),
 	},
 	ticks: {
 		read: {
@@ -174,7 +189,11 @@ export const PiKind = raspiPlugin.thing("pi", {
 		},
 		// Apart from Read: a service's log may hold anything.
 		logs: { label: messages.message("tickLogs"), gives: ["log", "readLog"], atLeast: participant },
-		manage: { label: messages.message("tickManage"), gives: ["read", "configure", "restart"], atLeast: editor },
+		manage: {
+			label: messages.message("tickManage"),
+			gives: ["read", "configure", "restart", "runUseCases"],
+			atLeast: editor,
+		},
 	},
 	input: obj({ host: SETTINGS.host, services: opt(SETTINGS.services), hot: opt(SETTINGS.hot) }),
 });

@@ -14,6 +14,7 @@ import {
 import { type MachineId, ThisDevice } from "@earendil-works/pi-roam/v1/environments";
 import { callerOf, OneThing, serveRequestTypes, Things, thingServer } from "@earendil-works/pi-roam/v1/server";
 import { checkMachine, machineAnswer } from "@earendil-works/pi-roam/v1/server/environments";
+import { HAND_BACK, optionsWith, PROGRAM, sameUnit, startCommand } from "./camera-program.ts";
 import { AlarmRequest, HOT_DEFAULT, PiKind } from "./contract.ts";
 import { messages } from "./messages.ts";
 import { PiMonitor, serveMonitor } from "./monitor.ts";
@@ -60,6 +61,25 @@ export default defineFacet((host, self) => {
 					// A system unit needs sudo without a password; without it sudo says so.
 					const command = user ? "systemctl --user restart" : "sudo -n systemctl restart";
 					await runFor(current.host, `${command} ${quoted(name)}`, ctx);
+					return null;
+				},
+				runUseCases: async ({ tasks, stops }, ctx) => {
+					await mayConnect(things, workspace, caller, ctx);
+					const current = settings();
+					if (current === null) throw notConfigured();
+					const program = monitor.now.value.snapshot?.program ?? null;
+					const options = program === null ? undefined : optionsWith(program.options, tasks);
+					if (options === undefined)
+						throw invalid("args", "raspi: no camera program", { message: messages.message("noProgram") });
+					await monitor.restarting(ctx);
+					await runFor(current.host, tasks.length === 0 ? HAND_BACK : startCommand(options, stops), ctx);
+					// What it finds is read from its journal, which only a watched service has here.
+					const { services } = settings() ?? current;
+					if (tasks.length > 0 && !services.some((each) => sameUnit(each, PROGRAM)))
+						await store.setSettings(
+							{ pi, settings: { ...current, services: [...services, PROGRAM].slice(-20) } },
+							ctx,
+						);
 					return null;
 				},
 			};

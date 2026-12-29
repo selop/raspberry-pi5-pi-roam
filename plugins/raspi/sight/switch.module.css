@@ -1,0 +1,28 @@
+/* A use case's state and its button (switch.tsx). */
+.switch {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-x-small) var(--semantic-dimension-space-gap-small);
+	min-inline-size: 0;
+}
+
+.state,
+.note {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+}
+
+.state[data-live]::before {
+	content: "";
+	display: inline-block;
+	inline-size: 0.5rem;
+	block-size: 0.5rem;
+	margin-inline-end: var(--semantic-dimension-space-control-gap-medium);
+	border-radius: 50%;
+	background: var(--semantic-color-border-positive);
+}
+
+.note {
+	flex-basis: 100%;
+}

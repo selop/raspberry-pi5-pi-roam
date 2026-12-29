@@ -53,7 +53,8 @@ pause for the 5 to 8 seconds it looks: all models share one chip.
 **A Hailo-8 or 8L** (the first AI HAT+) has other model files: name them with `--detection-model` and its like, such as
 `/usr/share/hailo-models/yolov8s_h8l.hef`. It runs no vision model, and nobody tried it with this program yet.
 
-Only one program can hold the chip or the camera at a time.
+Only one program can hold the chip or the camera at a time. Once it is installed, the plugins'
+**Activate** buttons switch between this program and yours: [how](../plugins/raspi/README.md#turning-use-cases-on-and-off).
 
 ## Make it yours
 

@@ -38,7 +38,7 @@ const BACK = 1000;
 /** A program that said something this recently is live: it is silent for some seconds while a vision model looks. */
 const LIVE_MS = 10_000;
 
-const NOTHING: Sight = { ready: false, online: false, live: false, newest: null, sessions: [], loaded: null };
+const NOTHING: Sight = { pi: null, ready: false, online: false, live: false, newest: null, sessions: [], loaded: null };
 
 /** Serves `plugin`'s cameras on `host`, each showing `use`. */
 export function serveSight(
@@ -64,6 +64,7 @@ export function serveSight(
 		self.onLive(async (ctx) => {
 			const pi = on.value.value;
 			if (pi === null) return;
+			now.set({ ...now.value, pi });
 			const link = await ctx.get(PiLink, { pi });
 			let records: readonly SeesRecord[] = [];
 			let quiet: ReturnType<typeof setTimeout> | undefined;

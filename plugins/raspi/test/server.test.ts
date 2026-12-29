@@ -109,6 +109,22 @@ it("restarts a watched service, passes on why one failed, and refuses any other"
 	});
 });
 
+it("runs use cases, stopping only what was agreed to, and hands the chip back", async () => {
+	await as(owner, async (ref, ctx) => {
+		await until(ref.now!, ({ snapshot }) => snapshot !== null, within("a sample", ctx));
+		await ref.runUseCases!({ tasks: ["pose"], stops: [{ name: "my-agent", user: true }] }, ctx);
+		const ran = await ranOn(folder);
+		assert.match(ran, /agreed='user my-agent'/);
+		assert.match(ran, /'--task pose' >camera.env/);
+		// Its results are read from its journal: now it is watched.
+		const { settings } = await ref.status!({}, ctx);
+		assert.deepEqual(settings?.services, [APP, NGINX, { name: "pi5-camera", user: true }]);
+		await until(ref.now!, ({ snapshot }) => snapshot !== null, within("the next sample", ctx));
+		await ref.runUseCases!({ tasks: [], stops: [] }, ctx);
+		assert.match(await ranOn(folder), /stop pi5-camera 9>&- && back stood-aside\n$/);
+	});
+});
+
 it("gives a Viewer the numbers without the log, and an Editor without the machine no say", async () => {
 	const vera = await person(t, { name: "Vera" }, context);
 	const role = async (rung: "viewer" | "editor") =>
@@ -127,14 +143,15 @@ it("gives a Viewer the numbers without the log, and an Editor without the machin
 	await as(vera, async (ref, ctx) => {
 		await until(ref.now!, ({ status }) => status === "online", within("the status", ctx));
 		assert.deepEqual(
-			[ref.log, ref.readLog, ref.restart, ref.configure],
-			[undefined, undefined, undefined, undefined],
+			[ref.log, ref.readLog, ref.restart, ref.configure, ref.runUseCases],
+			[undefined, undefined, undefined, undefined, undefined],
 		);
 	});
 	await role("editor");
 	await as(vera, async (ref, ctx) => {
 		await refused(ref.restart!(APP, ctx), "forbidden");
 		await refused(ref.configure!({ host: "elsewhere" }, ctx), "forbidden");
+		await refused(ref.runUseCases!({ tasks: [], stops: [] }, ctx), "forbidden");
 	});
 	assert.equal(await ranOn(folder), "");
 });

@@ -6,7 +6,7 @@ import { afterEach, it } from "node:test";
 import { type ComponentPage, componentPage } from "@earendil-works/pi-roam/v1/testing/component";
 import { within } from "@testing-library/dom";
 import { PiKind } from "../../raspi/contract.ts";
-import { type Fake, fakeSsh, removeFake } from "../../raspi/test/fake-ssh.node.ts";
+import { type Fake, fakeSsh, ranOn, removeFake } from "../../raspi/test/fake-ssh.node.ts";
 import { journalLine } from "../../raspi/test/sample.ts";
 import { CHIP, lineOf, records } from "../../raspi/test/sight-sample.ts";
 import { detection } from "../contract.ts";
@@ -65,4 +65,22 @@ it("stays live while the program says that nothing changes", async () => {
 	});
 	await page.screen.findByText("Now");
 	assert.equal(page.screen.getAllByRole("img", { name: "Recognised: dog 86 %" }).length, 2, "and its thumbnail");
+});
+
+it("is turned on with a button, which names who has to stop for it", async () => {
+	const page = await cameraPage({ answers: { SEES: "", "0x1e60": CHIP } });
+	await page.screen.findByText("Off: my-agent uses the chip");
+	(await page.screen.findByRole("button", { name: "Activate" })).click();
+	await page.screen.findByText("Stop my-agent?");
+	assert.ok(!(await ranOn(folder)).includes("agreed="), "nothing happens before the answer");
+	page.screen.getByRole("button", { name: "Stop and activate" }).click();
+	while (!(await ranOn(folder)).includes("--task detection")) await new Promise((done) => setTimeout(done, 50));
+});
+
+it("is turned off again, and says who gets the chip back", async () => {
+	const over = { program: "active --task detection --pretend", holder: "user pi5-camera python3 camera.py" };
+	const page = await cameraPage({ over, answers: { SEES: "", "0x1e60": CHIP } });
+	await page.screen.findByText("On, nothing recognised yet · made up");
+	(await page.screen.findByRole("button", { name: "Deactivate" })).click();
+	while (!(await ranOn(folder)).includes("back stood-aside")) await new Promise((done) => setTimeout(done, 50));
 });

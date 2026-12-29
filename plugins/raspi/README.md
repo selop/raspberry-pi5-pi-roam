@@ -37,6 +37,18 @@ alarm starts. Throttling and the camera show a strip, filled while it was thrott
 The last 30 minutes of numbers and 200 log lines are in memory: they start anew when Pi or this plugin restarts, or
 its settings change. Settings and the last 50 alarms are stored.
 
+## Turning use cases on and off
+
+With the starter's camera program installed ([`starter/`](../../starter/README.md)), each use case has **Activate** and **Deactivate**, in
+its own view and in the list behind the HAT on the [start screen](../workbench/README.md). They run at the same time, sharing the chip.
+
+Only one program can use the Hailo chip and the camera. If a service of yours does, **Activate** first asks whether to stop it, by name.
+It is noted on the Raspberry Pi (`~/pi5-camera/stood-aside`), and starts again when the last use case is deactivated. Nothing is
+stopped but what the question named; a program that is no service never is. If the camera program doesn't stay up, all is put back.
+
+Loading the models takes about 10 seconds. The program isn't set to start with the Raspberry Pi by this, and a service that is
+off on purpose, for a use case or because no use case is on, raises no alarm.
+
 ## Alarms
 
 | Alarm | On | Off |
@@ -55,7 +67,7 @@ so a restart of Pi repeats nothing. A service you restart from here is listed, b
 ## Who may do what
 
 *Read* (Viewer) sees the numbers and alarms. *Read the log* (Participant) is apart, since a log may hold anything.
-*Configure and restart services* (Editor) also needs Use of the machine Pi runs on (Work for an agent), because it uses
+*Configure and restart services* (Editor), which is also what turns use cases on and off, needs Use of the machine Pi runs on (Work for an agent), because it uses
 that machine's SSH keys. Restarting a system service needs `sudo` without a password on the Raspberry Pi.
 
 ## Agents' tools

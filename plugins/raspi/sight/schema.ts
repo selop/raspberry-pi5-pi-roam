@@ -13,6 +13,7 @@ import {
 	str,
 	union,
 } from "@earendil-works/pi-roam/v1";
+import { PiId, type Task } from "../contract.ts";
 
 /** The most sessions a camera shows. */
 export const SESSIONS_MAX = 20;
@@ -22,6 +23,14 @@ const orNull = <T>(schema: Schema<T>) => union([schema, nul()]);
 /** What a camera program can say about a frame; each of the plugins shows one of them. */
 export const UseCase = oneOf("boxes", "poses", "masks", "depth");
 export type UseCase = Static<typeof UseCase>;
+
+/** Which of the starter's use cases finds each. */
+export const TASKS: Readonly<Record<UseCase, Task>> = {
+	boxes: "detection",
+	poses: "pose",
+	masks: "segmentation",
+	depth: "depth",
+};
 
 /** One recognised thing: its label, how sure (0 to 1), and its box in 0 to 1 of the frame, from the top left. */
 const THING = { label: str(), score: num(), x: num(), y: num(), w: num(), h: num() };
@@ -87,6 +96,8 @@ export const Session = obj({
 export type Session = Static<typeof Session>;
 
 export const Sight = obj({
+	/** The Raspberry Pi it is on. */
+	pi: orNull(PiId),
 	/** The journal was read once (or the Raspberry Pi is away): what follows is what there is. */
 	ready: bool(),
 	/** The Raspberry Pi answers. */

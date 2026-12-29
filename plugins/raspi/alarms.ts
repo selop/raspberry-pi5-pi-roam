@@ -1,5 +1,6 @@
 // Alarms: a pure step from what was known before and the newest look at the Pi to the alarms that turned on or went
 // away. The monitor runs it at each sample, at a drop, and every 30 s while the Pi is away.
+import { PROGRAM, sameUnit } from "./camera-program.ts";
 import type { Alarm, AlarmKind, Now, Service, Snapshot } from "./contract.ts";
 
 const KINDS: readonly AlarmKind[] = ["unreachable", "hot", "throttled", "power", "service", "camera"];
@@ -83,13 +84,20 @@ function found(watch: Watch, look: Look, away: Watch["away"]): Partial<Record<Al
 		...(sample.voltage !== null && sample.voltage < SAG ? [`supply at ${sample.voltage} V`] : []),
 	];
 	wrong.power = power.length > 0 ? power.join(", ") : null;
-	const services = sample.services.flatMap((each) => {
-		const before = watch.restarts?.[keyOf(each)];
-		return [
-			...(before !== undefined && each.restarts > before ? [`${each.name} restarted by itself`] : []),
-			...(each.active === "active" ? [] : [`${each.name} is ${each.active}`]),
-		];
-	});
+	// Off on purpose: the camera program nobody turned on, and what stood aside for it while it runs.
+	const working = sample.program?.active === "active" || sample.program?.active === "activating";
+	const meant = (each: Service) =>
+		(sameUnit(each, PROGRAM) && each.active === "inactive") ||
+		(working && sample.aside.some((unit) => sameUnit(unit, each)));
+	const services = sample.services
+		.filter((each) => !meant(each))
+		.flatMap((each) => {
+			const before = watch.restarts?.[keyOf(each)];
+			return [
+				...(before !== undefined && each.restarts > before ? [`${each.name} restarted by itself`] : []),
+				...(each.active === "active" ? [] : [`${each.name} is ${each.active}`]),
+			];
+		});
 	if (sample.cameras !== null && sample.uptime >= STARTING_S) {
 		const here = camerasOf(sample);
 		const gone = watch.cameras.filter((name) => !here.includes(name));

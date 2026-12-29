@@ -4,11 +4,17 @@ import { type MakeProps, type ThingViewProps, thingPage, useMessages } from "@ea
 import type { ComponentType } from "react";
 import { PiPick } from "../pi-pick.tsx";
 import type { SightPlugin } from "./define.ts";
+import { TASKS, type UseCase } from "./schema.ts";
 import { CameraScreen } from "./view.tsx";
 
-export function sightPage(self: FacetSelf, { Kind, View, messages }: SightPlugin, icon: ComponentType): void {
-	function Screen({ held }: ThingViewProps<SightPlugin["Kind"], readonly ["sight"]>) {
-		return <CameraScreen held={held} messages={messages} />;
+export function sightPage(
+	self: FacetSelf,
+	{ Kind, View, messages }: SightPlugin,
+	use: UseCase,
+	icon: ComponentType,
+): void {
+	function Screen({ held, workspace }: ThingViewProps<SightPlugin["Kind"], readonly ["sight"]>) {
+		return <CameraScreen held={held} messages={messages} task={TASKS[use]} workspace={workspace} />;
 	}
 	function Make(props: MakeProps<InputOf<SightPlugin["Kind"]>>) {
 		const { t } = useMessages(messages);

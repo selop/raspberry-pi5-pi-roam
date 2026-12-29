@@ -30,6 +30,9 @@ describe("a sample", () => {
 			hailo: true,
 			microphones: [{ name: "USB PnP Sound Device", live: true }],
 			cameraUsers: ["camera.py"],
+			program: { active: "inactive", options: "--task detection", tasks: ["detection"], pretend: false },
+			holders: [{ unit: { name: "my-agent", user: true }, command: "agent.py" }],
+			aside: [],
 			processes: [],
 			services: [
 				{ name: "my-app", user: true, active: "active", since: 1797696145000, restarts: 0 },
@@ -56,6 +59,21 @@ describe("a sample", () => {
 			[null, null, null, null, null],
 		);
 	});
+});
+
+it("reads who holds the chip and who stood aside for it", () => {
+	const { program, holders, aside } = parseBlock({
+		at: 1,
+		lines: [
+			"program active --task pose,depth --pretend",
+			"holder user - python3 try.py",
+			"aside system see",
+			"aside user $(x)",
+		],
+	}).snapshot;
+	assert.deepEqual([program?.tasks, program?.pretend], [["pose", "depth"], true]);
+	assert.deepEqual(holders, [{ unit: null, command: "try.py" }]);
+	assert.deepEqual(aside, [{ name: "see", user: false }]);
 });
 
 it("tells no HAT and no Hailo chip from not knowing", () => {

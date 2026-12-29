@@ -1,4 +1,5 @@
 // The script a watched Pi runs under `sh -s`: nothing is installed there. Pure text, so a test can read it.
+import { HOLDERS } from "./camera-program.ts";
 import type { ServiceName } from "./contract.ts";
 
 /** Seconds between two samples. */
@@ -83,6 +84,13 @@ microphones() {
     echo "microphone $live $(sed -n "s/^ *\${card##*card} \\[.*\\]: [^ ]* - //p" /proc/asound/cards)"
   done
 }
+${HOLDERS}
+# The starter's camera program, if it is installed, and the services that made room for it.
+program() {
+  [ -f ~/pi5-camera/camera.env ] || return
+  echo "program $(systemctl --user show pi5-camera -p ActiveState --value) $(sed -n 's/^CAMERA_OPTIONS=//p' ~/pi5-camera/camera.env | head -1)"
+  [ -f ~/pi5-camera/stood-aside ] && sed 's/^/aside /' ~/pi5-camera/stood-aside
+}
 # What the supply said it can give, in mA, a big-endian number the firmware left (Pi 5).
 supply=$(od -An -tu1 /proc/device-tree/chosen/power/max_current 2>/dev/null | awk '{ print (($1 * 256 + $2) * 256 + $3) * 256 + $4 }')
 hat=$(cat /proc/device-tree/hat*/product 2>/dev/null | tr '\\0' ';' | sed 's/;$//; s/;/; /g')
@@ -107,6 +115,8 @@ while :; do
   echo "hat $hat"
   hailo
   microphones
+  program
+  holders | sed 's/^/holder /'
   cameras
 ${shown}
   now=$(cut -d' ' -f1 /proc/uptime)

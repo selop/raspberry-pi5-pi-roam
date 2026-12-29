@@ -12,8 +12,13 @@ here=$(cd "$(dirname "$0")" && pwd)
 
 if [ "${1:-}" = --remove ]; then
   ssh -- "$host" 'systemctl --user disable --now pi5-camera 2>/dev/null
+    # What stood aside for it gets the chip back.
+    [ -f ~/pi5-camera/stood-aside ] && while read -r scope unit; do
+      if [ "$scope" = user ]; then systemctl --user start "$unit"; else sudo -n systemctl start "$unit"; fi </dev/null
+    done <~/pi5-camera/stood-aside
     rm -f ~/.config/systemd/user/pi5-camera.service ~/pi5-camera/camera.env ~/pi5-camera/camera.py \
-      ~/pi5-camera/models.py ~/pi5-camera/scdepthv3.hef; rm -rf ~/pi5-camera/__pycache__ ~/pi5-camera/hailort.log
+      ~/pi5-camera/models.py ~/pi5-camera/scdepthv3.hef ~/pi5-camera/switch.lock \
+      ~/pi5-camera/stood-aside ~/pi5-camera/asking ~/pi5-camera/held; rm -rf ~/pi5-camera/__pycache__ ~/pi5-camera/hailort.log
     rmdir ~/pi5-camera 2>/dev/null; systemctl --user daemon-reload'
   echo "Removed from $host."
   exit

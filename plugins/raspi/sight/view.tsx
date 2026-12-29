@@ -4,9 +4,11 @@ import { IconButton } from "@earendil-works/elanor-react";
 import { withAbortSignal } from "@earendil-works/pi-roam/v1";
 import { ErrorLine, RefreshIcon, type ThingViewProps, useAction, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { createContext, useContext, useEffect, useEffectEvent, useState } from "react";
+import type { Task } from "../contract.ts";
 import type { SightPlugin } from "./define.ts";
 import { Picture, toneOf } from "./picture.tsx";
 import type { About, Chip, Frame, Result, Say, Session, Sight } from "./schema.ts";
+import { UseCaseSwitch } from "./switch.tsx";
 import type { SightMessages } from "./texts.ts";
 import styles from "./view.module.css";
 
@@ -16,15 +18,17 @@ type Props = ThingViewProps<SightPlugin["Kind"], readonly ["sight"]>;
 const Texts = createContext<SightMessages | undefined>(undefined);
 const useTexts = () => useMessages(useContext(Texts)!);
 
-export function CameraScreen({ messages, held }: Pick<Props, "held"> & Pick<SightPlugin, "messages">) {
+type ScreenProps = Pick<Props, "held" | "workspace"> & { readonly task: Task };
+
+export function CameraScreen({ messages, ...props }: ScreenProps & Pick<SightPlugin, "messages">) {
 	return (
 		<Texts value={messages}>
-			<Screen held={held} />
+			<Screen {...props} />
 		</Texts>
 	);
 }
 
-function Screen({ held }: Pick<Props, "held">) {
+function Screen({ held, workspace, task }: ScreenProps) {
 	const { t, locale } = useTexts();
 	const { sight } = held.data;
 	if (!sight.ready) return <p className={styles.quiet}>{t("loading")}</p>;
@@ -32,6 +36,7 @@ function Screen({ held }: Pick<Props, "held">) {
 	return (
 		<div className={styles.camera} data-camera={live ? "live" : "still"}>
 			{online ? null : <p className={styles.bad}>{t("offline")}</p>}
+			{sight.pi === null ? null : <UseCaseSwitch live={live} pi={sight.pi} task={task} workspace={workspace} />}
 			<div className={styles.columns}>
 				<div className={styles.side}>
 					<p>

@@ -264,6 +264,64 @@
 	color: var(--semantic-color-text-secondary);
 }
 
+.choices {
+	box-sizing: border-box;
+	inline-size: min(22rem, calc(100vw - 2rem));
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.onChip {
+	padding-block-end: var(--semantic-dimension-space-padding-small);
+	border-block-end: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
+}
+
+.onChip p {
+	margin: 0;
+	font-weight: var(--semantic-font-weight-ui-emphasis);
+}
+
+.onChip .models {
+	padding-inline: 0;
+}
+
+.list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.list li {
+	display: grid;
+	gap: var(--semantic-dimension-space-gap-xx-small);
+	padding-block: var(--semantic-dimension-space-padding-small);
+}
+
+.list li + li {
+	border-block-start: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
+}
+
+.list li > :is(a, button) {
+	justify-self: start;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--semantic-color-text-primary);
+	font: inherit;
+	font-weight: var(--semantic-font-weight-ui-emphasis);
+	text-align: start;
+	text-decoration: none;
+	cursor: pointer;
+}
+
+.list li > :is(a, button):hover {
+	text-decoration: underline;
+}
+
+/* The state at the start, its button at the row's end. */
+.list [data-use-case] > button {
+	margin-inline-start: auto;
+}
+
 .led {
 	flex: none;
 	inline-size: 0.5rem;

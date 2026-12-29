@@ -5,6 +5,7 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, it } from "node:test";
+import { setTimeout } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { BACKGROUND_CONTEXT as context } from "@earendil-works/pi-roam/v1";
 import { Project } from "@earendil-works/pi-roam/v1/coding";
@@ -20,7 +21,7 @@ import {
 } from "@earendil-works/pi-roam/v1/testing";
 import { detection } from "../../hailo-detection/contract.ts";
 import { type PiId, PiKind } from "../../raspi/contract.ts";
-import { fakeSsh, removeFake, takeDown } from "../../raspi/test/fake-ssh.node.ts";
+import { fakeSsh, ranOn, removeFake, takeDown } from "../../raspi/test/fake-ssh.node.ts";
 import { journalLine } from "../../raspi/test/sample.ts";
 import { CHIP } from "../../raspi/test/sight-sample.ts";
 import { PipelineKind } from "../../speech/contract.ts";
@@ -98,12 +99,12 @@ it("opens the monitor from the picture, with how it is on the label", { skip: BR
 	await browser.wait(`document.querySelector("[data-raspi=online]")`);
 });
 
-it("offers to set up what is missing, the Hailo's use cases in a menu", { skip: BROWSER_SKIP }, async () => {
+it("offers to set up what is missing, the Hailo's use cases in a list", { skip: BROWSER_SKIP }, async () => {
 	const { page } = await start(false);
 	const { browser } = page;
 	await browser.wait(`!document.querySelector("[data-workbench-part=hat] button").disabled`);
 	await browser.click("[data-workbench-part=hat] button");
-	await browser.wait(`document.querySelectorAll("[role=menuitem]").length === 4`);
+	await browser.wait(`document.querySelectorAll("[data-workbench-choice]").length === 4`);
 	await browser.escape();
 	await browser.click("[data-workbench-part=pi] button");
 	// The form at once: what `ssh` connects to is its first question.
@@ -199,6 +200,22 @@ it("shows what is on the Hailo chip and how full its memory is", { skip: BROWSER
 		"scdepthv3",
 		"Qwen3-VL-2B",
 	]);
+});
+
+it("turns a use case on from the HAT, after asking whom to stop", { skip: BROWSER_SKIP }, async () => {
+	const { browser } = await withCamera(CHIP);
+	await browser.wait(`document.querySelector("[data-workbench-load]")`);
+	await browser.click("[data-workbench-part=hat] button");
+	const pose = "[data-workbench-choice=pose] [data-use-case]";
+	await browser.wait(`document.querySelector("${pose}")?.textContent.includes("Off: my-agent uses the chip")`);
+	assert.equal(await browser.evaluate(`document.querySelectorAll("[data-use-case] button").length`), 4);
+	await browser.click(`${pose} button`);
+	await browser.wait(`document.body.textContent.includes("Stop my-agent?")`);
+	assert.equal(await browser.evaluate(`document.querySelectorAll("[data-workbench-choice]").length`), 4, "still open");
+	const confirm = `[...document.querySelectorAll("button")].find((each) => each.textContent === "Stop and activate")`;
+	await browser.evaluate(`${confirm}.click()`);
+	while (!(await ranOn(folder!)).includes("--task pose")) await setTimeout(50);
+	await browser.wait(`!document.body.textContent.includes("Stop my-agent?")`);
 });
 
 it("doesn't believe a program that is gone", { skip: BROWSER_SKIP }, async () => {
