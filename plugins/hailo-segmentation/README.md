@@ -17,7 +17,10 @@ The starter's model is YOLOv5n-seg for the 80 things of COCO, from the `hailo-mo
 those [hailo-apps](https://github.com/hailo-ai/hailo-apps) shows; its programs draw on a screen and print no records yet.
 
 Nothing is stored in Pi: the records are read from the Raspberry Pi's journal while someone looks, over the monitor's SSH
-connection, as far back as the last 1000 of them.
+connection, as far back as the last 1000 of them. The history shows the newest 10 entries: descriptions, or sessions without any.
+
+**Delete history** above the sessions takes them out of this view, for everyone and for agents, and can't be undone. Pi remembers only up to when:
+the Raspberry Pi's journal can't drop single lines, so it keeps them until it makes room, and other views of it still show them.
 
 ## The chip
 
@@ -36,6 +39,7 @@ connection, as far back as the last 1000 of them.
 
 *See* (Participant) shows everything. Making one takes *Read the log* on the Raspberry Pi, since that is where the records come
 from: everyone who may see it then reads them, so make it where those people may know what the camera sees.
+*Delete the history* (Editor, people only) is that button.
 
 ## Agents' tools
 

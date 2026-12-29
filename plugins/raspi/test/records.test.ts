@@ -11,6 +11,7 @@ import {
 	previewNow,
 	previewOf,
 	recordOf,
+	recordsAfter,
 	type SeesRecord,
 	sessionsOf,
 	withGlimpse,
@@ -227,4 +228,43 @@ it("knows a run's own results from an older one's", () => {
 	assert.deepEqual([foundInThisRun(ALL), foundInThisRun(poses), foundInThisRun([])], [true, false, false]);
 	const again = read([{ kind: "start", src: "watch", t: 100_000 }]).map((each) => ({ ...each, cursor: "again" }));
 	assert.equal(foundInThisRun(withRecords(ALL, again)), false);
+});
+
+describe("a deleted history", () => {
+	it("leaves what came after it, without lines about frames from before", () => {
+		// The first watch frame is at 60500, its description at 65200.
+		const left = sessionsOf(recordsAfter(ALL, 61_000));
+		assert.deepEqual(
+			left.map(({ source, frames, described }) => [source, frames, described.map(({ t }) => t)]),
+			[["watch", 1, [73_000]]],
+		);
+		assert.deepEqual(sessionsOf(recordsAfter(ALL, Math.max(...sessionsOf(ALL).map(({ last }) => last)))), []);
+	});
+});
+
+describe("a long history", () => {
+	const about = (src: string, t: number) => ({ kind: "about", src, t: t + 1, frame: t, text: `At ${t}` });
+	const shown = (all: Record<string, unknown>[]) =>
+		sessionsOf(withRecords([], read(all))).map(({ source, described }) => [source, described.length]);
+
+	it("shows its newest 10 entries, whichever sessions they are in", () => {
+		const old = Array.from({ length: 8 }, (_, at) => about("old", at * 10));
+		const recent = Array.from({ length: 7 }, (_, at) => about("new", 1000 + at * 10));
+		assert.deepEqual(shown([...old, ...recent]), [
+			["new", 7],
+			["old", 3],
+		]);
+		const long = Array.from({ length: 30 }, (_, at) => about("new", 1000 + at * 10));
+		assert.deepEqual(shown([...old, ...long]), [["new", 10]]);
+		const [session] = sessionsOf(withRecords([], read(long)));
+		assert.equal(session!.described[0]!.t, 1290, "the newest first");
+	});
+
+	it("counts a session without descriptions as one", () => {
+		const bare = Array.from({ length: 15 }, (_, at) => [
+			{ kind: "start", src: "live", t: at * 10 },
+			{ kind: "boxes", src: "live", t: at * 10 + 1, things: [] },
+		]).flat();
+		assert.equal(shown(bare).length, 10);
+	});
 });

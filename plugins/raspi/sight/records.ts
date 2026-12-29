@@ -1,6 +1,6 @@
 // The camera program's records (`[SEES] {json}`, `docs/records.md` has the format) and what they add up to. Pure.
 import type { About, Frame, Person, Point, Preview, Result, Session, Shape, Sight, Thing, UseCase } from "./schema.ts";
-import { SESSIONS_MAX } from "./schema.ts";
+import { ENTRIES_MAX } from "./schema.ts";
 
 /** What a record's line starts with. */
 export const SEES = "[SEES] ";
@@ -182,6 +182,11 @@ export function withRecords(records: readonly SeesRecord[], more: readonly SeesR
 	return all.filter((each) => others.has(each) || newest.has(each) || described.has(frameKey(each.source, each.t)));
 }
 
+/** The records after `until`: a line about a frame from before goes with its frame. */
+export function recordsAfter(records: readonly SeesRecord[], until: number): readonly SeesRecord[] {
+	return records.filter((each) => ("frame" in each ? Math.min(each.frame, each.t) : each.t) > until);
+}
+
 /** `previews` with `more`, each once, in time order: the newest ones, and those of the frames `records` describe. */
 export function withPreviews(
 	previews: readonly TakenPreview[],
@@ -216,7 +221,8 @@ type Building = Session & { readonly results: Map<number, Result>; readonly seen
 /**
  * The records as sessions, the newest first: each start to end of one source, a description on the frame it is about,
  * and a line said on the description of its frame, else on the newest one before it. Records after an end, or whose
- * start is no longer known, open a session of their own. A session with nothing in it (another use case's) is left out.
+ * start is no longer known, open a session of their own. A session with nothing in it (another use case's) is left out, and
+ * so is all but the newest `ENTRIES_MAX` entries.
  */
 export function sessionsOf(records: readonly SeesRecord[], previews: readonly TakenPreview[] = []): Session[] {
 	const shown = new Map(previews.map(({ source, t, preview }) => [frameKey(source, t), preview]));
@@ -277,9 +283,9 @@ export function sessionsOf(records: readonly SeesRecord[], previews: readonly Ta
 			}
 		}
 	}
-	return sessions
-		.filter(({ frames, described, says }) => frames + described.length + says.length > 0)
-		.slice(-SESSIONS_MAX)
+	const filled = sessions.filter(({ frames, described, says }) => frames + described.length + says.length > 0);
+	const all = filled
+		.slice(-ENTRIES_MAX)
 		.reverse()
 		.map(({ results, seen, ...session }) => ({
 			...session,
@@ -292,6 +298,22 @@ export function sessionsOf(records: readonly SeesRecord[], previews: readonly Ta
 				}))
 				.sort((a, b) => b.t - a.t),
 		}));
+	return newestEntries(all);
+}
+
+/** The newest `ENTRIES_MAX` entries of `sessions` (the newest first); each session keeps its counts and labels. */
+function newestEntries(sessions: readonly Session[]): Session[] {
+	let left = ENTRIES_MAX;
+	const kept: Session[] = [];
+	for (const session of sessions) {
+		if (left === 0) break;
+		const described = session.described.slice(0, left);
+		const room = left - described.length;
+		const says = room === 0 ? [] : session.says.slice(-room);
+		left -= Math.max(1, described.length + says.length);
+		kept.push({ ...session, described, says });
+	}
+	return kept;
 }
 
 /** The description a line belongs to: its frame's newest, else the newest one so far. */

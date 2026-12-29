@@ -1,11 +1,12 @@
 // A plugin's camera kind on the server. While someone looks, `CameraSight` reads the camera program's last records from the
-// Raspberry Pi's journal and follows the new ones, over the monitor's one connection (`PiLink`); nothing is stored, and
-// nothing runs while nobody looks.
+// Raspberry Pi's journal and follows the new ones, over the monitor's one connection (`PiLink`); nothing
+// runs while nobody looks. Stored is only up to when its history was deleted: the journal can't drop single lines.
 import {
 	callerKeyOf,
 	type FacetHost,
 	forbidden,
 	nul,
+	num,
 	type PiRoamPrincipal,
 	reportError,
 	union,
@@ -28,6 +29,7 @@ import {
 	PREVIEW,
 	previewOf,
 	recordOf,
+	recordsAfter,
 	SEES,
 	type SeesRecord,
 	STILL,
@@ -67,6 +69,8 @@ export function serveSight(
 ): void {
 	/** Which Raspberry Pi each camera is on, set as it is made. */
 	const OnPi = maker.thingValue(Kind, "pi", { version: 1, schema: union([PiId, nul()]), empty: null });
+	/** Up to when each camera's history was deleted, by the Raspberry Pi's clock. */
+	const DeletedUntil = maker.thingValue(Kind, "deleted-until", { version: 1, schema: num(), empty: 0 });
 	const CameraSight = maker.local("sight", {
 		version: 1,
 		params: { camera: CameraId },
@@ -79,6 +83,7 @@ export function serveSight(
 
 	host.serve(CameraSight, ({ camera }, self) => {
 		const on = OnPi.at(self, camera);
+		const deleted = DeletedUntil.at(self, camera).value;
 		const now = self.writable<Sight>(NOTHING);
 		self.onLive(async (ctx) => {
 			const pi = on.value.value;
@@ -88,6 +93,7 @@ export function serveSight(
 			let records: readonly SeesRecord[] = [];
 			let previews: readonly TakenPreview[] = [];
 			let glimpse = NO_GLIMPSE;
+			const history = () => sessionsOf(recordsAfter(records, deleted.value), previews);
 			let quiet: ReturnType<typeof setTimeout> | undefined;
 			const take = (lines: readonly LogLine[], live: boolean) => {
 				const [before, shown] = [records, previews];
@@ -107,7 +113,7 @@ export function serveSight(
 						? {}
 						: {
 								...latestOf(records, previews, glimpse),
-								sessions: sessionsOf(records, previews),
+								sessions: history(),
 							}),
 					live: live || now.value.live,
 				});
@@ -161,25 +167,30 @@ export function serveSight(
 				}
 			};
 			const followed = await link.online.watch(ctx);
+			const tidied = await deleted.watch(ctx);
 			try {
+				tidied.start(async () => now.set({ ...now.value, sessions: history() }));
 				followed.start(read);
 				await read();
 				now.set({ ...now.value, ready: true });
 				await untilAborted(ctx);
 			} finally {
 				clearTimeout(quiet);
-				await followed.stop();
+				await Promise.all([followed.stop(), tidied.stop()]);
 			}
 		});
 		return { sight: self.derive([now], ([value]) => value) };
 	});
 
 	thingServer(host, Kind, {
-		values: [OnPi],
+		values: [OnPi, DeletedUntil],
 		implement: ({ thing: camera, self }) => {
 			const on = OnPi.at(self, camera);
+			const deleted = DeletedUntil.at(self, camera);
 			return {
 				sight: () => self.get(CameraSight, { camera }).sight,
+				// Never back: of two people deleting at once, the later time counts.
+				deleteHistory: ({ until }, ctx) => deleted.update((before) => Math.max(before, until), ctx),
 				chip: async (_args, ctx) => {
 					const pi = on.value.value;
 					if (pi === null) throw notThePi();
