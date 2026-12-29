@@ -48,10 +48,13 @@ depth: the installer downloads that one from Hailo's model zoo.
 
 **Descriptions** need a vision model compiled for the Hailo-10H, such as Qwen3-VL-2B-Instruct from Hailo's GenAI model zoo
 (about 3 GB, for the same HailoRT version as yours). Put its `.hef` on the Raspberry Pi and add `--vlm path/to/it.hef`. Results
-pause for the 5 to 8 seconds it looks: all models share one chip.
+pause for the 5 to 8 seconds it looks: all models share one chip. It also answers what you type into
+[Ask the camera](../plugins/hailo-ask/README.md).
 
 **A Hailo-8 or 8L** (the first AI HAT+) has other model files: name them with `--detection-model` and its like, such as
 `/usr/share/hailo-models/yolov8s_h8l.hef`. It runs no vision model, and nobody tried it with this program yet.
+
+A camera that sends no frame for 10 seconds ends the program with a line in its log; the service then tries again.
 
 Only one program can hold the chip or the camera at a time. Once it is installed, the plugins'
 **Activate** buttons switch between this program and yours: [how](../plugins/raspi/README.md#turning-use-cases-on-and-off).

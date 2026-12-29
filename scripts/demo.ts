@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { BACKGROUND_CONTEXT as context, type ThingId, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { makeThing, Things } from "@earendil-works/pi-roam/v1/server";
 import { type OpenedPage, openPage, owner } from "@earendil-works/pi-roam/v1/testing";
+import { CameraKind as AskKind } from "../plugins/hailo-ask/contract.ts";
 import { depth } from "../plugins/hailo-depth/contract.ts";
 import { detection } from "../plugins/hailo-detection/contract.ts";
 import { pose } from "../plugins/hailo-pose/contract.ts";
@@ -31,6 +32,7 @@ const DEMOS = {
 	"hailo-pose": { shows: "[data-camera=live]", viewport: CAMERA },
 	"hailo-segmentation": { shows: "[data-camera=live]", viewport: CAMERA },
 	"hailo-depth": { shows: "[data-camera=live]", viewport: CAMERA },
+	"hailo-ask": { shows: "[data-ask]", viewport: { width: 900, height: 620, phone: false } },
 	speech: { shows: "[data-pipeline=live]", viewport: CAMERA },
 	workbench: { shows: "[data-workbench-load]", viewport: { width: 1280, height: 900, phone: false } },
 } as const;
@@ -74,6 +76,7 @@ async function record(name: Demo): Promise<void> {
 	const ssh = await fakeSsh({
 		live: join(ROOT, "scripts/demo-pi.mjs"),
 		answers: { SEES: "", TALKS: earlierTalk(now).join("\n"), "[HAILO": loaded, "0x1e60": CHIP },
+		runs: "pi5-camera.sock",
 	});
 	const frames = await mkdtemp(join(tmpdir(), "selop-demo-"));
 	const needed =
@@ -92,6 +95,7 @@ async function record(name: Demo): Promise<void> {
 		// Its hardware goes together and apart again while it is filmed.
 		const press = `[...document.querySelectorAll("[data-workbench] button")].at(-1).click()`;
 		const presses = name === "workbench" ? [3000, 6500] : [];
+		const questions = name === "hailo-ask" ? askQuestions(page) : undefined;
 		const shots: string[] = [];
 		const start = Date.now();
 		while (Date.now() - start < SECONDS * 1000) {
@@ -112,6 +116,7 @@ async function record(name: Demo): Promise<void> {
 			shots.push(shot);
 			await delay(Math.max(0, start + shots.length * frame - Date.now()));
 		}
+		await questions;
 		const out = join(ROOT, "plugins", name, "demo.webp");
 		execFileSync("img2webp", ["-loop", "0", "-lossless", "-m", "6", "-d", String(frame), ...shots, "-o", out], {
 			stdio: "pipe",
@@ -121,6 +126,23 @@ async function record(name: Demo): Promise<void> {
 		await page.close(context);
 		await removeFake(ssh);
 		await rm(frames, { recursive: true, force: true });
+	}
+}
+
+/** Types questions as a person would, each once the one before is answered. */
+async function askQuestions({ browser }: OpenedPage): Promise<void> {
+	const answered = (count: number) =>
+		browser.wait(`document.querySelectorAll("[data-ask] article").length >= ${count}`);
+	await browser.wait(`document.querySelector("[data-ask] form")`);
+	for (const [at, question] of ["Is the dog still here?", "Where is it?"].entries()) {
+		await answered(at);
+		await delay(600);
+		await browser.click("[data-ask] input");
+		for (const letter of question) {
+			await browser.call("Input.insertText", { text: letter });
+			await delay(45);
+		}
+		await browser.enter();
 	}
 }
 
@@ -137,6 +159,10 @@ async function things(page: OpenedPage, name: Demo): Promise<{ workspace: Worksp
 		if (name === "speech") {
 			const pipeline = { workspace, name: "Speech pipeline", input: { pi }, by };
 			return { workspace, thing: (await makeThing(store, PipelineKind, pipeline, ctx)).thing };
+		}
+		if (name === "hailo-ask") {
+			const camera = { workspace, name: "Ask the camera", input: { pi }, by };
+			return { workspace, thing: (await makeThing(store, AskKind, camera, ctx)).thing };
 		}
 		if (name === "workbench")
 			await makeThing(store, PipelineKind, { workspace, name: "Speech pipeline", input: { pi }, by }, ctx);

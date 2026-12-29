@@ -58,6 +58,11 @@ works, step by step from the HAT to HailoRT. Any program can feed them: [the rec
 | [`selop.hailo-segmentation`](plugins/hailo-segmentation/README.md) | the outline of each thing |
 | [`selop.hailo-depth`](plugins/hailo-depth/README.md) | how far everything is |
 
+**Ask the camera** (`selop.hailo-ask`): type a question, and a vision model on the AI HAT+ 2 answers from what the camera sees that
+moment. Your agents can ask too. [More](plugins/hailo-ask/README.md).
+
+![Two typed questions about a dog, each answered in a sentence](plugins/hailo-ask/demo.webp)
+
 **Speech pipeline** (`selop.speech`): a voice assistant at work, live, from the microphone through speech to text, the thinking and text
 to speech to the speaker, with how long each took. Loudness and text only, never sound. Your own assistant feeds it: [the
 records](docs/speech-records.md). [More](plugins/speech/README.md).

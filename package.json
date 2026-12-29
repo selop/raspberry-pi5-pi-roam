@@ -20,6 +20,7 @@
 		"./hailo-pose/contract": "./plugins/hailo-pose/contract.ts",
 		"./hailo-segmentation/contract": "./plugins/hailo-segmentation/contract.ts",
 		"./hailo-depth/contract": "./plugins/hailo-depth/contract.ts",
+		"./hailo-ask/contract": "./plugins/hailo-ask/contract.ts",
 		"./speech/contract": "./plugins/speech/contract.ts",
 		"./workbench/contract": "./plugins/workbench/contract.ts"
 	},

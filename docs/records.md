@@ -49,6 +49,17 @@ out of the monitor's log. [`starter/camera.py`](../starter/camera.py) prints the
 - `say`: a line the program speaks or writes about that frame.
 - `start` and `end` make a session. Records without them still show, as a session of their own.
 
+## Questions
+
+```text
+[SEES] {"kind":"answer","src":"camera","t":1797800009300,"frame":1797800005000,"ask":"0197…","question":"Is the dog asleep?","text":"Yes, on the rug.","ms":{"first":1500,"look":4200}}
+```
+
+- [`selop.hailo-ask`](../plugins/hailo-ask/README.md) sends a question to a program that listens on the Unix datagram socket
+  `/run/user/<uid>/pi5-camera.sock`: `{"ask": "<id>", "question": "…"}`, at most 300 characters.
+- `answer`: the same `ask` and `question`, `frame`, the time of the frame looked at, and `text`, or `error` when it can't answer. A
+  frame's results come before it.
+
 A record of another shape is skipped. Two more lines are understood, for the chip:
 
 ```text

@@ -34,6 +34,7 @@ const sample = () => {
 			`MemAvailable: ${Math.round(4_300_000 - 250_000 * Math.sin(second / 3))} kB`,
 			`temp ${Math.round(54_000 + Math.min(second, 9) * 900 + 300 * Math.sin(second * 2))}`,
 			"throttled throttled=0x0",
+			`program active --pretend --task ${process.env.DEMO_TASK ?? "detection"}`,
 			"disk / 62239682560 18944454656",
 			`fan ${Math.round(2400 + second * 90)}`,
 			"supply 5000",

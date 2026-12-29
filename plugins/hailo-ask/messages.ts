@@ -1,0 +1,63 @@
+// The plugin's texts people read. Questions and answers stay as they were written.
+import { askPlugin } from "./plugin.ts";
+
+export const messages = askPlugin.messages({
+	en: {
+		kindTitle: "Ask the camera",
+		view: "Questions",
+		tickRead: "Read the answers",
+		tickAsk: "Ask",
+		loading: "Reading…",
+		offline: "The Raspberry Pi is unreachable. These are its last answers.",
+		question: "Your question",
+		placeholder: "Is someone at the door?",
+		ask: "Ask",
+		asking: "Looking… this takes a few seconds.",
+		answers: "Answers",
+		none: "Nobody asked anything yet.",
+		noPictures:
+			"Only words leave the Raspberry Pi: no camera picture does. A small model answers, and it can be wrong.",
+		notRunning: "The camera program isn't running: turn on a use case first.",
+		noProgram: "The starter's camera program isn't installed on this Raspberry Pi. It is what answers.",
+		noVlm: "The camera program runs without a vision model, so it can't answer. Install it again with --vlm and the model's file.",
+		noModel: "No vision model",
+		took: (seconds: string) => `${seconds} s`,
+		saw: (list: string) => `It also recognised: ${list}`,
+		pi: "Raspberry Pi",
+		choosePi: "Choose a Raspberry Pi",
+		noPi: "Add a Raspberry Pi here first (its monitor), then this.",
+		notThePi: "You can't read that Raspberry Pi's log here.",
+		notListening: "The camera program doesn't take questions: it isn't running, or it is from before it could.",
+		noAnswer: "No answer came within a minute. The camera program may be busy, or have stopped.",
+	},
+	de: {
+		kindTitle: "Frag die Kamera",
+		view: "Fragen",
+		tickRead: "Antworten lesen",
+		tickAsk: "Fragen",
+		loading: "Liest…",
+		offline: "Der Raspberry Pi ist nicht erreichbar. Das sind seine letzten Antworten.",
+		question: "Deine Frage",
+		placeholder: "Steht jemand vor der Tür?",
+		ask: "Fragen",
+		asking: "Schaut hin… das dauert ein paar Sekunden.",
+		answers: "Antworten",
+		none: "Es hat noch niemand etwas gefragt.",
+		noPictures:
+			"Nur Worte verlassen den Raspberry Pi, kein Kamerabild. Ein kleines Modell antwortet, und es kann sich irren.",
+		notRunning: "Das Kameraprogramm läuft nicht: Schalte zuerst einen Anwendungsfall ein.",
+		noProgram:
+			"Das Kameraprogramm aus starter/ ist auf diesem Raspberry Pi nicht installiert. Es gibt die Antworten.",
+		noVlm: "Das Kameraprogramm läuft ohne Bildmodell und kann nicht antworten. Installiere es noch einmal mit --vlm und der Datei des Modells.",
+		noModel: "Kein Bildmodell",
+		took: (seconds: string) => `${seconds} s`,
+		saw: (list: string) => `Außerdem erkannt: ${list}`,
+		pi: "Raspberry Pi",
+		choosePi: "Wähle einen Raspberry Pi",
+		noPi: "Füge hier zuerst einen Raspberry Pi hinzu (seinen Monitor), dann dies.",
+		notThePi: "Du kannst das Log dieses Raspberry Pi hier nicht lesen.",
+		notListening: "Das Kameraprogramm nimmt keine Fragen an: Es läuft nicht, oder es ist noch von früher.",
+		noAnswer:
+			"Innerhalb einer Minute kam keine Antwort. Vielleicht ist das Kameraprogramm beschäftigt oder stehen geblieben.",
+	},
+});

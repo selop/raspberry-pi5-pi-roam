@@ -9,7 +9,8 @@ It looks through the camera twice a second and does one or more of four things o
     depth          how far everything is                  SC-DepthV3
 
 Each result is one `[SEES] {json}` line (docs/records.md). Frames stay in memory: none is saved, sent or logged. Make it
-yours: `look` is where the frames go by, and models.py turns what the chip answers into things.
+yours: `look` is where the frames go by, and models.py turns what the chip answers into things. With a vision model it also
+answers questions about what it sees now: see `Questions`.
 
     camera.py                                    detection
     camera.py --task pose,depth                  two at once, sharing the chip
@@ -20,7 +21,9 @@ import argparse
 import json
 import math
 import os
+import queue
 import signal
+import socket
 import sys
 import threading
 import time
@@ -34,6 +37,7 @@ MOVED = 0.03                # what counts as a change: a box moving this share o
 SWUNG = 0.06                # a body point this much,
 DEEPER = 16                 # a depth map this much on average, of 0 to 255,
 WEAK = 0.55                 # or something coming or going that is surer than this: weaker ones flicker
+FRAME_WAIT = 10             # seconds without a frame after which the camera counts as stuck: the service starts again
 QUESTION = "Describe what you see in one short sentence."
 
 
@@ -49,6 +53,53 @@ def sees(kind: str, **fields) -> None:
     """One record for the plugins; docs/records.md has the format."""
     record = {"kind": kind, "src": SOURCE, "t": now_ms(), **fields}
     log("[SEES] " + json.dumps(record, ensure_ascii=False, separators=(",", ":")))
+
+
+class Questions:
+    """Where questions come in: one JSON datagram each, `{"ask": "<id>", "question": "…"}`, on a socket only this user's
+    programs reach. The answer is an `answer` record with the same id (docs/records.md)."""
+
+    def __init__(self):
+        self.path = os.environ.get("PI5_CAMERA_SOCKET") or f"/run/user/{os.getuid()}/pi5-camera.sock"
+        self.waiting: queue.Queue = queue.Queue(maxsize=5)   # more than that at once are dropped: nobody waits so long
+        self.socket = None
+        if not os.path.isdir(os.path.dirname(self.path)):
+            return                                            # tried out where there is no systemd: nobody could ask
+        try:
+            if os.path.exists(self.path):
+                os.unlink(self.path)                          # one left by a program that was killed
+            self.socket = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+            self.socket.bind(self.path)
+            os.chmod(self.path, 0o600)
+        except OSError as why:
+            self.socket = None
+            log(f"[HAILO] no questions can come in: {why}")
+            return
+        threading.Thread(target=self.listen, daemon=True).start()
+
+    def listen(self) -> None:
+        while True:
+            try:
+                asked = json.loads(self.socket.recv(8192))
+                ask, question = asked["ask"], " ".join(asked["question"].split())
+                if isinstance(ask, str) and 0 < len(ask) <= 64 and 0 < len(question) <= 300:
+                    self.waiting.put_nowait((ask, question))
+            except OSError:
+                return                                        # closed
+            except (ValueError, KeyError, TypeError, AttributeError, queue.Full):
+                continue
+
+    def next(self, seconds: float) -> tuple[str, str] | None:
+        """The next question, waiting for one at most this long."""
+        try:
+            return self.waiting.get(timeout=max(seconds, 0.001))
+        except queue.Empty:
+            return None
+
+    def close(self) -> None:
+        if self.socket:
+            self.socket.close()
+            os.unlink(self.path)
 
 
 class NotReady(Exception):
@@ -88,23 +139,29 @@ class Real:
         log(f"[HAILO] loaded {' + '.join(names)} (HailoRT {__version__}) in {time.monotonic() - started:.1f} s")
 
     def frame(self):
-        return self.camera.capture_array()[:, :, ::-1]   # picamera2's RGB888 has blue first in memory
+        try:
+            picture = self.camera.wait(self.camera.capture_array(wait=False), timeout=FRAME_WAIT)
+        except TimeoutError:
+            raise NotReady(f"The camera sent no frame for {FRAME_WAIT} seconds. If starting again doesn't help, unplug the "
+                           "Raspberry Pi and check its ribbon cable at both ends.") from None
+        return picture[:, :, ::-1]   # picamera2's RGB888 has blue first in memory
 
     def run(self, task: str, frame) -> dict:
         return self.models[task].run(frame)
 
-    def describe(self, frame):
-        """The vision model's words, one by one."""
+    def words(self, frame, prompt: str, most: int):
+        """What the vision model says to a frame and a prompt, word by word."""
         import cv2
         import numpy
         height, width = self.vlm.input_frame_shape()[:2]
         picture = numpy.ascontiguousarray(cv2.resize(frame, (width, height), interpolation=cv2.INTER_AREA))
-        prompt = [{"role": "user", "content": [{"type": "image"}, {"type": "text", "text": QUESTION}]}]
+        chat = [{"role": "user", "content": [{"type": "image"}, {"type": "text", "text": prompt}]}]
         self.vlm.clear_context()
-        with self.vlm.generate(prompt=prompt, frames=[picture], max_generated_tokens=32, do_sample=False) as words:
+        with self.vlm.generate(prompt=chat, frames=[picture], max_generated_tokens=most, do_sample=False) as words:
             yield from words
 
     def close(self) -> None:
+        self.camera.cancel_all_and_flush()   # a frame that never came would hold up the end
         self.camera.stop()
         # The chip last, once nothing uses it any more: HailoRT complains otherwise.
         if self.vlm:
@@ -149,8 +206,11 @@ class Pretend:
         cells = "".join(f"{round(255 * far(c, r)):02x}" for r in range(rows) for c in range(columns))
         return {"kind": "depth", "columns": columns, "rows": rows, "cells": cells}
 
-    def describe(self, frame):
-        for word in "Someone waves while a dog walks past a couch. (Made up: --pretend)".split(" "):
+    def words(self, frame, prompt: str, most: int):
+        said = "Someone waves while a dog walks past a couch."
+        if prompt != QUESTION:
+            said = "It walks past the couch." if "where" in prompt.lower() else "Yes, a dog walks past the couch."
+        for word in f"{said} (Made up: --pretend)".split(" "):
             time.sleep(0.1)
             yield word + " "
 
@@ -184,22 +244,34 @@ def changed(before: dict, now: dict) -> bool:
     return any(thing["score"] >= WEAK for thing in left)
 
 
-def describe(eyes, frame, taken: int) -> None:
+def say_to(eyes, frame, prompt: str, most: int) -> tuple[str, dict]:
+    """What the vision model says, and how long it took in milliseconds: to its first word, and in all."""
     started, first, words = time.monotonic(), None, []
-    for word in eyes.describe(frame):
+    for word in eyes.words(frame, prompt, most):
         first = first or time.monotonic()
         words.append(word)
     text = " ".join("".join(words).replace("<|im_end|>", "").split())
     ms = {"first": round(((first or started) - started) * 1000), "look": round((time.monotonic() - started) * 1000)}
-    sees("about", frame=taken, text=text, ms=ms)
+    return text, ms
 
 
-def look(eyes, tasks: list[str], stop: threading.Event, seconds: float, describe_every: float) -> None:
+def answer(eyes, frame, taken: int, ask: str, question: str) -> None:
+    """Says what the vision model answers. Asked last, the rules are followed; asked first, they get repeated."""
+    if not eyes.vlm:
+        sees("answer", frame=taken, ask=ask, question=question, error="no vision model")
+        return
+    text, ms = say_to(eyes, frame, f"{question} Answer in one short sentence, in the language of the question. "
+                                   "If the picture doesn't show it, say so.", 64)
+    sees("answer", frame=taken, ask=ask, question=question, text=text, ms=ms)
+
+
+def look(eyes, tasks: list[str], questions: Questions, stop: threading.Event, seconds: float, describe_every: float) -> None:
     """Looks until `stop`, or for `seconds` (0: on and on)."""
     begun = time.monotonic()
     described = -math.inf
     said: dict[str, dict] = {}              # the last result said of each task
     spoke = begun
+    asked = None                            # a question for the next frame
     sees("start")
     try:
         while not stop.is_set() and (seconds == 0 or time.monotonic() - begun < seconds):
@@ -208,17 +280,21 @@ def look(eyes, tasks: list[str], stop: threading.Event, seconds: float, describe
             due = eyes.vlm and looked - described >= describe_every
             for task in tasks:
                 result = eyes.run(task, frame)
-                # A described frame's results are always said: the plugins show them beside the words.
-                if due or task not in said or changed(said[task], result):
+                # Results of a frame with words are always said: the plugins show them beside the words.
+                if due or asked or task not in said or changed(said[task], result):
                     said[task], spoke = result, looked
                     sees(**{"t": taken, **result})
             if looked - spoke >= STILL:
                 spoke = looked
                 log("[STILL] " + json.dumps({"src": SOURCE, "t": taken}, separators=(",", ":")))
-            if due:
+            # The other models wait meanwhile: Python and the chip are busy with the words. A question goes first.
+            if asked:
+                answer(eyes, frame, taken, *asked)
+            elif due:
                 described = looked
-                describe(eyes, frame, taken)   # the other models wait: Python and the chip are busy with the words
-            stop.wait(max(0.0, looked + EVERY - time.monotonic()))
+                text, ms = say_to(eyes, frame, QUESTION, 32)
+                sees("about", frame=taken, text=text, ms=ms)
+            asked = questions.next(looked + EVERY - time.monotonic())
     finally:
         sees("end")
 
@@ -237,7 +313,7 @@ def main() -> int:
     parser.add_argument("--pretend", action="store_true", help="made-up things: no camera, no chip")
     for task in TASKS:
         parser.add_argument(f"--{task}-model", metavar="HEF", help=f"another model file for {task}, of the same family")
-    parser.add_argument("--vlm", metavar="HEF", help="a vision model, for descriptions")
+    parser.add_argument("--vlm", metavar="HEF", help="a vision model, for descriptions and answers")
     parser.add_argument("--describe-every", type=float, default=30, metavar="SECONDS")
     parser.add_argument("--min-score", type=float, default=0.45)
     parser.add_argument("--seconds", type=float, default=0, help="stop after this long (0: never)")
@@ -259,9 +335,14 @@ def main() -> int:
         except NotReady as why:
             log(str(why))
             return 1
+    questions = Questions()
     try:
-        look(eyes, args.task, stop, args.seconds, args.describe_every)
+        look(eyes, args.task, questions, stop, args.seconds, args.describe_every)
+    except NotReady as why:
+        log(str(why))
+        return 1
     finally:
+        questions.close()
         eyes.close()
     return 0
 

@@ -1,7 +1,10 @@
 """camera.py's idea of what is worth a line in the log."""
 import os
+import socket
 import sys
+import tempfile
 import unittest
+import unittest.mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import camera  # noqa: E402
@@ -34,6 +37,24 @@ class Changed(unittest.TestCase):
         self.assertTrue(camera.changed(boxes(("dog", 0.1)), boxes(("cat", 0.1))))
         self.assertTrue(camera.changed(pose(0.3), pose(0.4)))
         self.assertTrue(camera.changed(depth(100), depth(120)))
+
+
+class Asking(unittest.TestCase):
+    def test_takes_questions_and_nothing_else(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "s")
+            open(path, "w").close()                           # left by a program that was killed
+            with unittest.mock.patch.dict(os.environ, PI5_CAMERA_SOCKET=path):
+                questions = camera.Questions()
+            self.assertEqual(os.stat(path).st_mode & 0o777, 0o600)
+            with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as sender:
+                for sent in (b"junk", b"[]", b'{"ask":1,"question":"?"}', b'{"ask":"a","question":" "}',
+                             b'{"ask":"a","question":"Is\\nit open?"}'):
+                    sender.sendto(sent, path)
+            self.assertEqual(questions.next(2), ("a", "Is it open?"))
+            self.assertIsNone(questions.next(0))
+            questions.close()
+            self.assertFalse(os.path.exists(path))
 
 
 if __name__ == "__main__":

@@ -1,0 +1,58 @@
+/* Ask the camera (ask-view.tsx). Elanor's tokens only. */
+.ask {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-medium);
+	max-inline-size: 44rem;
+	min-inline-size: 0;
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.ask p {
+	margin: 0;
+}
+
+.form {
+	display: flex;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+
+.form > :first-child {
+	flex: 1;
+	min-inline-size: 0;
+}
+
+.answers {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-medium);
+}
+
+.answer {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-xx-small);
+	padding-inline-start: var(--semantic-dimension-space-padding-small);
+	border-inline-start: var(--semantic-dimension-border-width-medium) solid var(--semantic-color-border-information);
+	overflow-wrap: anywhere;
+	-webkit-user-select: text;
+	user-select: text;
+}
+
+.question {
+	color: var(--semantic-color-text-secondary);
+}
+
+.words {
+	font: var(--semantic-typography-ui-primary);
+}
+
+.quiet {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.bad {
+	color: var(--semantic-color-text-negative);
+}
