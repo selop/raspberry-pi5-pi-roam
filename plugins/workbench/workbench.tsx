@@ -109,8 +109,8 @@ function Workbench({ place }: { readonly place: WorkspaceId }) {
 		[chip, rise],
 	);
 	const labels = useRef<HTMLDivElement>(null);
-	const bench = useRef<HTMLElement>(null);
-	const compact = useCompact(bench);
+	const ruler = useRef<HTMLDivElement>(null);
+	const compact = useCompact(ruler);
 	const speech = targets?.microphone[0];
 	const press = (part: Part) => {
 		const way = (of: Part) =>
@@ -181,8 +181,8 @@ function Workbench({ place }: { readonly place: WorkspaceId }) {
 			className={styles.bench}
 			data-compact={compact ? "" : undefined}
 			data-display={shows}
-			ref={bench}
 		>
+			<div aria-hidden="true" className={styles.ruler} ref={ruler} />
 			{sight === undefined ? null : <ChipHold key={sight.found.thing} onChip={setChip} target={sight} />}
 			<Scene
 				compact={compact}
@@ -255,7 +255,7 @@ const SHORT = {
 	display: "display",
 } as const;
 
-/** Whether `element` is too narrow for labels beside the picture; known before the first paint. */
+/** Whether `element`, as wide as the picture may get, is too narrow for labels beside it; known before the first paint. */
 function useCompact(element: RefObject<HTMLElement | null>): boolean {
 	const [compact, setCompact] = useState(false);
 	useLayoutEffect(() => {

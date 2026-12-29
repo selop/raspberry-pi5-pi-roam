@@ -9,9 +9,17 @@
 	position: relative;
 	inline-size: 100%;
 	/* In a low window it gives way, so the composer stays in sight. */
-	max-inline-size: clamp(20rem, (100cqb - 19rem) * 1.9, 52rem);
+	--room: clamp(20rem, (100cqb - 19rem) * 1.9, 52rem);
+	max-inline-size: var(--room);
 	margin-inline: auto;
 	margin-block-end: var(--semantic-dimension-space-gap-medium);
+}
+
+/* As wide as the picture is with labels beside it, also while they stand under it: which of the two it is mustn't change it. */
+.ruler {
+	position: absolute;
+	inline-size: min(100%, var(--room));
+	block-size: 0;
 }
 
 .scene {
@@ -127,7 +135,7 @@
 
 /* With a display behind the hardware the picture is taller (`WITH_DISPLAY`, frame.ts): the labels keep to its lower 400. */
 .bench[data-display] {
-	max-inline-size: clamp(20rem, (100cqb - 19rem) * 1.645, 52rem);
+	--room: clamp(20rem, (100cqb - 19rem) * 1.645, 52rem);
 }
 
 .bench[data-display] .labels {

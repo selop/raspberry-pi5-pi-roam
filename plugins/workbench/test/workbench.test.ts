@@ -342,3 +342,24 @@ it("draws no display where there is only a monitor", { skip: BROWSER_SKIP }, asy
 		null,
 	);
 });
+
+it("keeps one layout in any window, and one button for apart and together", { skip: BROWSER_SKIP }, async () => {
+	const { browser } = (await start(true)).page;
+	await browser.wait(`document.querySelector("[data-workbench-part=display]")`);
+	for (const height of [640, 680, 700, 720, 760]) {
+		await browser.size({ ...DESKTOP, height });
+		// Counted over a while: a layout that undoes itself changes again and again.
+		const changes = await browser.evaluate<number>(`new Promise((done) => {
+			let count = 0;
+			const watch = new MutationObserver((all) => { count += all.length; });
+			watch.observe(document.querySelector("[data-workbench] section"), { attributes: true, attributeFilter: ["data-compact"] });
+			setTimeout(() => { watch.disconnect(); done(count); }, 400);
+		})`);
+		assert.ok(changes <= 1, `${changes} changes at ${height}`);
+	}
+	await browser.size(DESKTOP);
+	const button = `[...document.querySelectorAll("[data-workbench] button")].at(-1)`;
+	await browser.wait(`${button}.textContent === "Put together"`);
+	await browser.evaluate(`${button}.click()`);
+	await browser.wait(`${button}.textContent === "Take apart"`);
+});
