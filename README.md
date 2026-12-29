@@ -58,7 +58,7 @@ works, step by step from the HAT to HailoRT. Any program can feed them: [the rec
 | [`selop.hailo-segmentation`](plugins/hailo-segmentation/README.md) | the outline of each thing |
 | [`selop.hailo-depth`](plugins/hailo-depth/README.md) | how far everything is |
 
-**Speech pipeline** (`selop.speech`): a voice assistant at work, live, from the microphone through speech to text, the thinking and text
+**Speech Pipeline** (`selop.speech`): a voice assistant at work, live, from the microphone through speech to text, the thinking and text
 to speech to the speaker, with how long each took. Loudness and text only, never sound. Your own assistant feeds it: [the
 records](docs/speech-records.md). [More](plugins/speech/README.md).
 

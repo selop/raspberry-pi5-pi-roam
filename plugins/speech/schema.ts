@@ -1,6 +1,6 @@
 // What a voice assistant says about its turns, as the plugin holds it: text, times and loudness, never sound. Times are
 // the Raspberry Pi's, in epoch ms.
-import { arr, bool, int, nul, num, obj, type Schema, type Static, str, union } from "@earendil-works/pi-roam/v1";
+import { arr, bool, int, nul, num, obj, oneOf, type Schema, type Static, str, union } from "@earendil-works/pi-roam/v1";
 
 /** The most turns a pipeline shows. */
 export const TURNS_MAX = 20;
@@ -31,6 +31,9 @@ export const Sentence = obj({
 });
 export type Sentence = Static<typeof Sentence>;
 
+export const STAGES = ["mic", "stt", "think", "tts", "speaker"] as const;
+export type Stage = (typeof STAGES)[number];
+
 /** One turn: from the wake word (or whatever began it) until the assistant is idle again. */
 export const Turn = obj({
 	start: num(),
@@ -44,15 +47,21 @@ export const Turn = obj({
 	mic: orNull(Loudness),
 	/** The recording ended, and what ended it. */
 	paused: orNull(num()),
+	/** Their last word ended, before the pause that ended the recording. */
+	spoken: orNull(num()),
 	endedBy: orNull(str()),
 	/** The words so far, and when they were final. */
 	words: str(),
 	heard: orNull(num()),
 	engine: orNull(str()),
+	/** What it did to find the answer, one thing after the other. */
+	doing: arr(obj({ t: num(), text: str() })),
 	sentences: arr(Sentence),
 	speaker: orNull(Loudness),
 	/** What it sounds through, by its name. */
 	output: orNull(str()),
+	/** What went wrong, and where. */
+	failed: arr(obj({ t: num(), stage: oneOf(...STAGES), text: str() })),
 });
 export type Turn = Static<typeof Turn>;
 

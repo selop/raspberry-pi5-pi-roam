@@ -279,7 +279,7 @@ it(
 		await browser.wait(`document.querySelector("${mic} [data-status=online]")`);
 		assert.match(
 			await browser.evaluate<string>(`document.querySelector("${mic}").textContent`),
-			/Set up: Speech pipeline$/,
+			/Set up: Speech Pipeline$/,
 		);
 		const pipeline = await page.server.host.root(async (ctx) => {
 			const things = await ctx.get(Things, {});

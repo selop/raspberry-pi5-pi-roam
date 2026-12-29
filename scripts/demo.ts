@@ -135,11 +135,11 @@ async function things(page: OpenedPage, name: Demo): Promise<{ workspace: Worksp
 		const { thing: pi } = await makeThing(store, PiKind, { workspace, name: "Raspberry Pi 5", input, by }, ctx);
 		if (name === "raspi") return { workspace, thing: pi };
 		if (name === "speech") {
-			const pipeline = { workspace, name: "Speech pipeline", input: { pi }, by };
+			const pipeline = { workspace, name: "Speech Pipeline", input: { pi }, by };
 			return { workspace, thing: (await makeThing(store, PipelineKind, pipeline, ctx)).thing };
 		}
 		if (name === "workbench")
-			await makeThing(store, PipelineKind, { workspace, name: "Speech pipeline", input: { pi }, by }, ctx);
+			await makeThing(store, PipelineKind, { workspace, name: "Speech Pipeline", input: { pi }, by }, ctx);
 		const { Kind, title } = CASES[caseOf(name)!];
 		return {
 			workspace,

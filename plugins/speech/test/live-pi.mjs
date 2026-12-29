@@ -17,6 +17,11 @@ setTimeout(() => {
 	print({ kind: "start", by: "tap" });
 	print({ kind: "mic", every: 50, levels: [0.1, 0.8, 0.4] });
 	print({ kind: "partial", text: "Who are" });
+	let more = 0;
+	const timer = setInterval(() => {
+		print({ kind: "mic", every: 50, levels: [0.2, 0.6, 0.9, 0.5, 0.3] });
+		if (++more === 6) clearInterval(timer);
+	}, 250);
 }, 3000);
 setTimeout(() => {
 	print({ kind: "pause", by: "silence" });

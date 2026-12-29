@@ -87,7 +87,8 @@
 	flex-direction: column;
 	gap: var(--semantic-dimension-space-gap-x-small);
 	box-sizing: border-box;
-	min-block-size: 10rem;
+	/* Room for all a turn brings, so that nothing below moves while it runs. */
+	min-block-size: 12rem;
 	min-inline-size: 0;
 	padding: var(--semantic-dimension-space-padding-small);
 	border: var(--semantic-dimension-border-width-medium) solid var(--semantic-color-border-secondary);
@@ -104,9 +105,20 @@
 	border-color: var(--tone);
 }
 
+.stage[data-state="failed"] {
+	border-color: var(--semantic-color-border-negative);
+}
+
 .stage[data-state="done"] .title svg,
 .stage[data-state="working"] .title svg {
 	color: var(--tone);
+}
+
+/* One line each, also in a narrow window. */
+.stage .title {
+	font: var(--semantic-typography-ui-secondary);
+	font-weight: 600;
+	white-space: nowrap;
 }
 
 .stage .title svg {
@@ -122,6 +134,13 @@
 .facts strong {
 	font-variant-numeric: tabular-nums;
 	white-space: nowrap;
+}
+
+.words {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 4;
 }
 
 .stage [data-partial] {
@@ -204,13 +223,26 @@
 	background: var(--semantic-color-background-surface);
 }
 
-.track > * {
+.track > *,
+.sofar > * {
 	position: absolute;
 	inset-block: 0;
 }
 
+/* What is drawn of a turn: up to `--at`, on an axis `--whole` long (both in ms, set for every frame). */
+.sofar {
+	inset-inline: 0;
+	clip-path: inset(0 calc(100% - var(--at) / var(--whole) * 100%) 0 0);
+}
+
 .track .wave {
 	block-size: 100%;
+}
+
+.bar,
+.sound {
+	inset-inline-start: calc(var(--from) / var(--whole) * 100%);
+	inline-size: calc((var(--to) - var(--from)) / var(--whole) * 100%);
 }
 
 .bar {
@@ -225,8 +257,15 @@
 }
 
 .track i {
+	inset-inline-start: calc(var(--at) / var(--whole) * 100%);
 	inline-size: 2px;
 	background: var(--semantic-color-icon-primary);
+	opacity: 0;
+	transition: opacity 0.4s;
+}
+
+.lanes[data-live] i {
+	opacity: 1;
 }
 
 .axis {
@@ -239,6 +278,7 @@
 
 .axis span {
 	position: absolute;
+	inset-inline-start: calc(var(--from) / var(--whole) * 100%);
 }
 
 .turns {

@@ -82,6 +82,35 @@ describe("a turn", () => {
 		);
 	});
 
+	it("holds what it did to find the answer, and what went wrong", () => {
+		const [turn] = from(
+			{ kind: "start", t: 0 },
+			{ kind: "doing", t: 1, text: "searching the web" },
+			{ kind: "doing", t: 2 },
+			{ kind: "failed", t: 3, stage: "speaker", text: "it is off" },
+			{ kind: "failed", t: 4, stage: "kitchen", text: "it burns" },
+		);
+		assert.deepEqual(turn!.doing, [{ t: 1, text: "searching the web" }]);
+		assert.deepEqual(turn!.failed, [{ t: 3, stage: "speaker", text: "it is off" }]);
+	});
+
+	it("keeps how it began, and its last loudness, through a story of a quarter of an hour", () => {
+		const parts = Array.from({ length: 3600 }, (_, n) => ({
+			kind: "speaker",
+			t: 1000 + n * 250,
+			every: 50,
+			levels: [0.5, 0.5, 0.5, 0.5, 0.5],
+		}));
+		const [turn, ...others] = from(
+			{ kind: "start", t: 0, by: "tap" },
+			{ kind: "play", t: 900, text: "Once." },
+			...parts,
+		);
+		assert.deepEqual([others.length, turn!.by, turn!.sentences.length], [0, "tap", 1]);
+		const { from: begun, values } = turn!.speaker!;
+		assert.equal(begun + values.length * 100, 1000 + 3600 * 250, "up to now");
+	});
+
 	it("tells two sentences of the same words apart", () => {
 		const [turn] = from(...["make", "play", "played", "make", "play"].map((kind, t) => ({ kind, t, text: "Ha!" })));
 		assert.deepEqual(
@@ -98,7 +127,7 @@ describe("the stages", () => {
 	const records: readonly TalksRecord[] = read([
 		'[TALKS] {"kind":"start","t":0}',
 		'[TALKS] {"kind":"mic","t":100,"every":50,"levels":[0.5]}',
-		'[TALKS] {"kind":"pause","t":2000}',
+		'[TALKS] {"kind":"pause","t":2000,"silence":900}',
 		'[TALKS] {"kind":"heard","t":2200,"text":"Hi"}',
 		'[TALKS] {"kind":"play","t":2300,"text":"Hm.","filler":true}',
 		'[TALKS] {"kind":"played","t":2600,"text":"Hm."}',
@@ -130,9 +159,16 @@ describe("the stages", () => {
 		]);
 	});
 
-	it("count the wait up to the answer, not to the filler", () => {
+	it("count the wait from the last word up to the answer, not to the filler", () => {
 		assert.equal(waitOf(turnsOf(records.slice(0, 6))[0]!), null);
-		assert.equal(waitOf(turnsOf(records)[0]!), 1200);
+		assert.equal(waitOf(turnsOf(records)[0]!), 2100);
+		const unknown = from(
+			{ kind: "pause", t: 0 },
+			{ kind: "start", t: 0 },
+			{ kind: "pause", t: 9 },
+			{ kind: "play", t: 20, text: "Hi" },
+		);
+		assert.equal(waitOf(unknown[0]!), null, "no number that flatters");
 	});
 
 	it("make one sentence after the other, whenever each was handed over", () => {

@@ -4,6 +4,7 @@ const LINES = [
 	{
 		words: "What is the weather like tomorrow?",
 		filler: "Let me have a look.",
+		search: true,
 		answer: ["Tomorrow will be sunny and warm.", "Take a hat with you!"],
 	},
 	{ words: "Set a timer for ten minutes.", answer: ["Ten minutes, starting now."] },
@@ -25,7 +26,7 @@ function loudness(kind, from, ms) {
 }
 
 /** One turn's records; `after` is each one's `t` since the turn began. */
-export function turnOf({ words, filler, answer }, by = "wake word") {
+export function turnOf({ words, filler, answer, search = false }, by = "wake word") {
 	const spoken = words.length * 65;
 	const heard = 300 + spoken + 900;
 	const engine = "Phonon";
@@ -37,10 +38,12 @@ export function turnOf({ words, filler, answer }, by = "wake word") {
 			after: 700 + (spoken * n) / all.length,
 			text: all.slice(0, n + 1).join(" "),
 		})),
-		{ kind: "pause", after: heard, by: "silence" },
+		{ kind: "pause", after: heard, by: "silence", silence: 800 },
 		{ kind: "heard", after: heard + 120, text: words, engine: "Moonshine" },
 	];
 	records.push({ kind: "output", after: heard + 260, name: "Kitchen speaker" });
+	records.push({ kind: "doing", after: heard + 200, text: "asking the model" });
+	if (search) records.push({ kind: "doing", after: heard + 700, text: "searching the web" });
 	const thought = heard + 1500;
 	let free = heard + 200;
 	if (filler !== undefined) {
@@ -70,19 +73,21 @@ export const linesOf = (turn, begun, by) => turnOf(turn, by).map((record) => lin
 
 export const TURNS = LINES;
 
-/** Turns before now, as journalctl prints them. */
+/** Turns before now, as journalctl prints them for a search: the newest line first. */
 export const earlierTalk = (now) =>
-	[LINES[2], LINES[1]].flatMap((turn, n) => {
-		const begun = now - (2 - n) * 95_000;
-		return linesOf(turn, begun, n === 0 ? "wake word" : "tap").map((MESSAGE, line) =>
-			JSON.stringify({
-				__REALTIME_TIMESTAMP: String(begun * 1000),
-				__CURSOR: `earlier ${n} ${line}`,
-				_SYSTEMD_USER_UNIT: "assistant.service",
-				MESSAGE,
-			}),
-		);
-	});
+	[LINES[2], LINES[1]]
+		.flatMap((turn, n) => {
+			const begun = now - (2 - n) * 95_000;
+			return linesOf(turn, begun, n === 0 ? "wake word" : "tap").map((MESSAGE, line) =>
+				JSON.stringify({
+					__REALTIME_TIMESTAMP: String(begun * 1000),
+					__CURSOR: `earlier ${n} ${line}`,
+					_SYSTEMD_USER_UNIT: "assistant.service",
+					MESSAGE,
+				}),
+			);
+		})
+		.reverse();
 
 /** Talks as time goes by, each line given to `say`, one turn after the other. */
 export function talk(say, n = 0) {

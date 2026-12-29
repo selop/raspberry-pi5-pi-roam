@@ -1,8 +1,5 @@
 // What a turn's stages are doing and how long they took. Pure.
-import type { Sentence, Turn } from "./schema.ts";
-
-export const STAGES = ["mic", "stt", "think", "tts", "speaker"] as const;
-export type Stage = (typeof STAGES)[number];
+import type { Sentence, Stage, Turn } from "./schema.ts";
 
 /** From when to when a stage worked; `to` is `null` while it does. */
 export type Span = { readonly from: number; readonly to: number | null };
@@ -44,10 +41,13 @@ export function spanOf(turn: Turn, stage: Stage): Span | null {
 	}
 }
 
-/** The silence someone waits through: from the end of the recording to the answer's first sound. `null` before it. */
+/**
+ * The silence someone waits through: from their last word to the answer's first sound. `null` before it, and for a program
+ * that doesn't say when the last word was: the end of its recording comes later, and would flatter it.
+ */
 export function waitOf(turn: Turn): number | null {
 	const sounded = least(answerOf(turn).map(({ play }) => play));
-	return turn.paused === null || sounded === null ? null : sounded - turn.paused;
+	return turn.spoken === null || sounded === null ? null : sounded - turn.spoken;
 }
 
 /** Whether a sentence was said, or still may be: a turn cut short leaves some that were only made. */

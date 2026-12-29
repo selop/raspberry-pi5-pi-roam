@@ -10,7 +10,7 @@ export const messages = workbenchPlugin.messages({
 		cooler: "Active Cooler",
 		supply: "Power supply",
 		microphone: "USB microphone",
-		speech: "Speech pipeline",
+		speech: "Speech Pipeline",
 		cooling: "Heatsink and fan",
 		idle: "Idle",
 		noFan: "No fan found",

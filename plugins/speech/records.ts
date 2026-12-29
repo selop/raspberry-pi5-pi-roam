@@ -1,23 +1,30 @@
 // The assistant's records (`[TALKS] {json}`, `docs/speech-records.md` has the format) and the turns they add up to. Pure.
-import { BIN_MS, type Loudness, type Sentence, TURNS_MAX, type Turn } from "./schema.ts";
+import { BIN_MS, type Loudness, type Sentence, STAGES, type Stage, TURNS_MAX, type Turn } from "./schema.ts";
 
 /** What a record's line starts with. */
 export const TALKS = "[TALKS] ";
 
-/** Records kept, and read back when someone starts looking. */
+/** Records read back when someone starts looking. */
 export const RECORDS_MAX = 2000;
+/** Records kept, loudness and the rest apart: a long story's loudness must not push out how its turn began. */
+const LOUDNESS_MAX = 2000;
+const OTHERS_MAX = 1000;
+/** Things one turn did or that failed. */
+const NOTES_MAX = 50;
 const LEVELS_MAX = 200;
 const TEXT_MAX = 2000;
 const NAME_MAX = 60;
-/** Five minutes of loudness: a longer turn's is cut. */
-const BINS_MAX = 3000;
+/** Ten minutes of loudness, more than is kept: a longer turn shows its last ones. */
+const BINS_MAX = 6000;
 
 type Json = Record<string, unknown>;
 type Levels = { readonly every: number; readonly levels: readonly number[] };
 export type TalksRecord = { readonly t: number; readonly cursor: string } & (
 	| { readonly kind: "start"; readonly by: string | null }
+	| { readonly kind: "doing"; readonly text: string }
+	| { readonly kind: "failed"; readonly stage: Stage; readonly text: string }
 	| ({ readonly kind: "mic" | "speaker" } & Levels)
-	| { readonly kind: "pause"; readonly by: string | null }
+	| { readonly kind: "pause"; readonly by: string | null; readonly silence: number | null }
 	| { readonly kind: "partial"; readonly text: string }
 	| { readonly kind: "heard"; readonly text: string; readonly engine: string | null }
 	| {
@@ -49,13 +56,22 @@ export function recordOf({
 	} catch {
 		return undefined;
 	}
-	const { kind, t, by, why, name, text: words, engine, filler, every, levels } = (json ?? {}) as Json;
+	const { kind, t, by, why, name, text: words, engine, filler, every, levels, silence, stage } = (json ?? {}) as Json;
 	if (!isNumber(t)) return undefined;
 	const at = { t, cursor };
 	switch (kind) {
 		case "start":
-		case "pause":
 			return { ...at, kind, by: nameOf(by) };
+		case "pause":
+			return { ...at, kind, by: nameOf(by), silence: isNumber(silence) && silence >= 0 ? silence : null };
+		case "doing": {
+			const what = nameOf(words);
+			return what === null ? undefined : { ...at, kind, text: what };
+		}
+		case "failed": {
+			const where = STAGES.find((each) => each === stage);
+			return where && { ...at, kind, stage: where, text: textOf(words).slice(0, 200) };
+		}
 		case "mic":
 		case "speaker":
 			if (!isNumber(every) || every < 1 || every > 1000) return undefined;
@@ -86,7 +102,13 @@ export function withRecords(records: readonly TalksRecord[], more: readonly Talk
 	const known = new Set(records.map(({ cursor }) => cursor));
 	const fresh = more.filter(({ cursor }) => !known.has(cursor) && known.add(cursor));
 	if (fresh.length === 0) return records;
-	return [...records, ...fresh].sort((a, b) => a.t - b.t).slice(-RECORDS_MAX);
+	const all = [...records, ...fresh].sort((a, b) => a.t - b.t);
+	const isLoudness = ({ kind }: TalksRecord) => kind === "mic" || kind === "speaker";
+	const kept = new Set([
+		...all.filter(isLoudness).slice(-LOUDNESS_MAX),
+		...all.filter((each) => !isLoudness(each)).slice(-OTHERS_MAX),
+	]);
+	return all.filter((each) => kept.has(each));
 }
 
 /** `loudness` with a record's levels in their place, the loudest of each bin. */
@@ -109,13 +131,16 @@ const opened = (start: number, by: string | null): Turn => ({
 	last: start,
 	mic: null,
 	paused: null,
+	spoken: null,
 	endedBy: null,
 	words: "",
 	heard: null,
 	engine: null,
+	doing: [],
 	sentences: [],
 	speaker: null,
 	output: null,
+	failed: [],
 });
 
 /**
@@ -151,6 +176,7 @@ export function turnsOf(records: readonly TalksRecord[]): Turn[] {
 			case "pause":
 				turn.paused = t;
 				turn.endedBy = record.by;
+				turn.spoken = record.silence === null ? null : t - record.silence;
 				break;
 			case "partial":
 				if (turn.heard === null) turn.words = record.text;
@@ -160,6 +186,12 @@ export function turnsOf(records: readonly TalksRecord[]): Turn[] {
 				turn.heard ??= t;
 				turn.engine ??= record.engine;
 				turn.words = record.text;
+				break;
+			case "doing":
+				if (turn.doing.length < NOTES_MAX) turn.doing.push({ t, text: record.text });
+				break;
+			case "failed":
+				if (turn.failed.length < NOTES_MAX) turn.failed.push({ t, stage: record.stage, text: record.text });
 				break;
 			case "output":
 				turn.output = record.name;

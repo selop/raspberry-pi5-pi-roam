@@ -45,7 +45,7 @@ Let me fix the hardware or install packages myself. The rest can go on without t
 | `selop.hailo-pose`, Pose estimation | as above, and I want to see how people stand or move |
 | `selop.hailo-segmentation`, Instance segmentation | as above, and I want outlines instead of boxes |
 | `selop.hailo-depth`, Depth estimation | as above, and I want to know what is near and far |
-| `selop.speech`, Speech pipeline | there is a `microphone` and a `speaker`, and I run a voice assistant of my own that prints its records (`docs/speech-records.md`), or want to teach it to |
+| `selop.speech`, Speech Pipeline | there is a `microphone` and a `speaker`, and I run a voice assistant of my own that prints its records (`docs/speech-records.md`), or want to teach it to |
 | `selop.workbench`, Hardware on the start screen | the board is a Raspberry Pi 5 with a HAT or a camera: it is the way in to everything else. It needs the monitor, all four use cases and the speech pipeline turned on, also those I don't pick: they only offer to be set up, and use no chip |
 | `selop.circuit-board`, Circuit board look | I ask for it: Pi's pages in round corners, green and gold, for everyone on this Pi |
 
@@ -91,7 +91,7 @@ In scripts (`codemode`), with `api("pi__control__plugins")` for the exact calls:
    (`selop__raspi__pi__configure` takes the whole list).
 5. For each use case I picked, no other, make its camera, named after the use case: `selop__hailo_detection__camera__make({ name: "Object detection", pi })`,
    and in the same way `selop__hailo_pose__camera`, `selop__hailo_segmentation__camera` and `selop__hailo_depth__camera`.
-6. With `selop.speech`, make its pipeline: `selop__speech__pipeline__make({ name: "Speech pipeline", pi })`. My assistant's service
+6. With `selop.speech`, make its pipeline: `selop__speech__pipeline__make({ name: "Speech Pipeline", pi })`. My assistant's service
    has to be among the watched ones.
 
 If you may not use the plugin tools, tell me to do 1 and 2 on the Plugins page, and go on once I have.
