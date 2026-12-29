@@ -10,8 +10,10 @@ import { HeardIcon, MicIcon, SpeakerIcon, VoiceIcon } from "./icons.tsx";
 import { messages } from "./messages.ts";
 import styles from "./pipeline-view.module.css";
 import { BIN_MS, type Sentence, STAGES, type Stage, type Turn } from "./schema.ts";
+import { StageView } from "./stage-view.tsx";
 import { type Bar, barsOf, isSaid, median, type Span, saidOf, spanOf, waitOf } from "./stages.ts";
 import { type Shown, Wave, WholeWave } from "./wave.tsx";
+import { paceOf } from "./words.ts";
 
 export const PIPELINE_READ = ["now", "past"] as const;
 
@@ -59,6 +61,7 @@ export function PipelineScreen({ held }: Props) {
 							<StageCard key={stage} live={live} stage={stage} turn={turn} />
 						))}
 					</ol>
+					<StageView key={turn.start} live={live} pace={paceOf(turns)} turn={turn} />
 					<Wait past={past} turn={turn} />
 					<Timeline live={live} turn={turn} />
 				</Frames>
@@ -207,19 +210,8 @@ function Work({ turn, stage, live }: StageProps): ReactNode {
 				</>
 			);
 		}
-		case "speaker": {
-			const sounding = turn.sentences.findLast(({ play }) => play !== null);
-			return (
-				<>
-					<Wave loudness={turn.speaker} shown={shownOf(turn.speaker, turn.end, live)} />
-					{sounding === undefined ? null : (
-						<p className={styles.words} title={sounding.text}>
-							{sounding.text}
-						</p>
-					)}
-				</>
-			);
-		}
+		case "speaker":
+			return <Wave loudness={turn.speaker} shown={shownOf(turn.speaker, turn.end, live)} />;
 	}
 }
 
@@ -236,7 +228,7 @@ function Wait({ turn, past }: { readonly turn: Turn; readonly past: readonly Tur
 	const others = past.filter((each) => each !== turn).flatMap((each) => waitOf(each) ?? []);
 	const usual = median(others);
 	return (
-		<p>
+		<p className={styles.wait}>
 			<strong>{t("wait", said(wait))}</strong>{" "}
 			{usual === null ? null : <span className={styles.quiet}>{t("usual", said(usual), others.length)}</span>}
 		</p>

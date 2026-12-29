@@ -1,4 +1,4 @@
-// A Raspberry Pi whose assistant is asked something as the test looks, and never gets further than thinking.
+// A Raspberry Pi whose assistant is asked something as the test looks, and answers.
 const print = (record) => {
 	const at = Date.now();
 	const MESSAGE = `[TALKS] ${JSON.stringify({ t: at, ...record })}`;
@@ -27,3 +27,7 @@ setTimeout(() => {
 	print({ kind: "pause", by: "silence" });
 	print({ kind: "heard", text: "Who are you?", engine: "Moonshine" });
 }, 5000);
+setTimeout(() => {
+	print({ kind: "make", text: "Hello there, my friend." });
+	print({ kind: "play", text: "Hello there, my friend." });
+}, 6500);

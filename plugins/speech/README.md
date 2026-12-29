@@ -1,7 +1,8 @@
 # Speech Pipeline
 
 Shows a voice assistant on a Raspberry Pi at work, live: the microphone's loudness, the words as speech to text finds them, the
-thinking, the sentences text to speech makes, and the speaker. Below, the same turn on a time axis, how long it was silent
+thinking, the sentences text to speech makes, and the speaker. In the middle stand the question and, word by word as it sounds, the answer (a sentence's words are placed between
+its beginning and its end by their length). Below, the same turn on a time axis, how long it was silent
 before the answer, and the turns before, to look at again. Never any sound: only loudness and text leave the Raspberry Pi.
 
 ![A question on its way through the five stages, and the same on a time axis](demo.webp)

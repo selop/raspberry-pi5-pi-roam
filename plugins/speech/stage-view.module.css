@@ -1,0 +1,94 @@
+/* What is heard and said, in the middle of the page (stage-view.tsx). Its height never changes. */
+.stage {
+	display: grid;
+	grid-template-rows: 3.5rem 9rem;
+	gap: var(--semantic-dimension-space-gap-small);
+	text-align: center;
+}
+
+.heard,
+.said {
+	display: grid;
+	min-block-size: 0;
+}
+
+.heard {
+	align-items: end;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-heading-app-5);
+}
+
+.heard[data-partial] {
+	font-style: italic;
+}
+
+.said {
+	align-items: center;
+	font: var(--semantic-typography-heading-app-2);
+}
+
+.view {
+	position: relative;
+	/* Whole lines, so that none is cut in half: the one before, the one spoken, and the next. */
+	max-block-size: 3lh;
+	overflow-y: auto;
+	scrollbar-width: none;
+}
+
+.heard .view {
+	max-block-size: 2lh;
+}
+
+.view p {
+	max-inline-size: 48rem;
+	margin-inline: auto;
+	text-wrap: pretty;
+	-webkit-user-select: text;
+	user-select: text;
+}
+
+/* A word is there before it is seen: it only fades in, at its place. */
+.view span {
+	opacity: 0;
+	transition: opacity 0.25s ease-out;
+}
+
+.view span[data-here] {
+	opacity: 1;
+}
+
+.view span[data-never] {
+	opacity: 0.35;
+	text-decoration: line-through;
+}
+
+.waiting {
+	color: var(--semantic-color-text-secondary);
+	animation: breathe 2s ease-in-out infinite;
+}
+
+@keyframes breathe {
+	50% {
+		opacity: 0.4;
+	}
+}
+
+@container (max-width: 52rem) {
+	.stage {
+		order: -1;
+	}
+
+	.said {
+		font: var(--semantic-typography-heading-app-4);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.view span {
+		transition: none;
+	}
+
+	.waiting {
+		animation: none;
+	}
+}

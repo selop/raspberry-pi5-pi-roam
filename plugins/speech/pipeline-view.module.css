@@ -42,6 +42,10 @@
 	animation: beat 1.2s ease-in-out infinite;
 }
 
+.wait {
+	text-align: center;
+}
+
 .title {
 	display: flex;
 	align-items: center;
@@ -88,7 +92,7 @@
 	gap: var(--semantic-dimension-space-gap-x-small);
 	box-sizing: border-box;
 	/* Room for all a turn brings, so that nothing below moves while it runs. */
-	min-block-size: 12rem;
+	min-block-size: 10.5rem;
 	min-inline-size: 0;
 	padding: var(--semantic-dimension-space-padding-small);
 	border: var(--semantic-dimension-border-width-medium) solid var(--semantic-color-border-secondary);
@@ -328,6 +332,11 @@
 
 /* Too narrow for five in a row: one under the other, the way between them downwards. */
 @container (max-width: 52rem) {
+	/* The speech comes first there: the stages below it are long. */
+	.head {
+		order: -2;
+	}
+
 	.stages {
 		grid-template-columns: minmax(0, 1fr);
 		--gap: 0.75rem;
