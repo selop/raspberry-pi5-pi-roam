@@ -90,7 +90,7 @@ Then add `pi5-assistant` to the monitor's user services.
 | thinking | Qwen2.5-1.5B-Instruct, or Claude | Hailo-10H, or the network | Apache 2.0 |
 | text to speech | Piper with the voice LJSpeech, or Thorsten | CPU | program GPL-3.0; voices public domain and CC0 |
 
-- **What to expect**: about 3 seconds from your last word to the answer, 0.9 of them to be sure you are done. The model on the chip is small:
+- **What to expect**: 3 to 5 seconds from your last word to the answer, 0.9 of them to be sure you are done. The model on the chip is small:
   it is often wrong, knows nothing of today but the date, and is of no use in German. For `--language de`, take `--brain cloud`.
 - **One chip**: only one program can hold it. **Activate** on a use case asks to stop the assistant, and starts it again after the last one.
   With `--brain cloud` both run.
