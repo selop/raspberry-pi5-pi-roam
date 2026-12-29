@@ -30,7 +30,9 @@ it("asks the camera program, and shows what it answers", async () => {
 	await screen.findByText("Nobody asked anything yet.");
 	const field = screen.getByRole("textbox", { name: "Your question" });
 	await user.type(field, "Is the dog's tail wagging?");
-	await user.click(screen.getByRole("button", { name: "Ask" }));
+	const ask = screen.getByRole<HTMLButtonElement>("button", { name: "Ask" });
+	await waitFor(() => assert.equal(ask.disabled, false), { timeout: 15_000 });
+	await user.click(ask);
 	const answer = await screen.findByRole("article", { name: "Is the dog's tail wagging?" }, { timeout: 15_000 });
 	assert.match(answer.textContent!, /Yes, a dog walks past the couch.*It also recognised: dog, couch/);
 	await waitFor(() => assert.equal(screen.getByRole<HTMLInputElement>("textbox").value, ""));
