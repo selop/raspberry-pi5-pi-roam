@@ -67,6 +67,15 @@ it("stays live while the program says that nothing changes", async () => {
 	assert.equal(page.screen.getAllByRole("img", { name: "Recognised: dog 86 %" }).length, 2, "and its thumbnail");
 });
 
+it("shows what the live file says while the journal says nothing new", async () => {
+	const page = await cameraPage({
+		live: "plugins/hailo-detection/test/fast-pi.mjs",
+		answers: { SEES: past.join("\n"), "0x1e60": "" },
+	});
+	await page.screen.findByRole("img", { name: "Recognised: cat 91 %" });
+	page.screen.getByText(/A preview of 1 × 1 pixels/);
+});
+
 it("is turned on with a button, which names who has to stop for it", async () => {
 	const page = await cameraPage({ answers: { SEES: "", "0x1e60": CHIP } });
 	await page.screen.findByText("Off: my-agent uses the chip");

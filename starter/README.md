@@ -1,9 +1,10 @@
 # Starter: a camera program for the Hailo-10H
 
-A small program to build on. It looks through the camera twice a second, does one or more of four things on the Hailo chip, and
+A small program to build on. It looks through the camera ten times a second (`--fps`), does one or more of four things on the Hailo chip, and
 says what it found as text ([the records](../docs/records.md)), which the plugins draw. With a vision model it describes a frame every
-30 seconds (`--describe-every`). Of the picture, only a preview of 32 × 18 pixels goes into the log, at most once a second and
-only when it changed or a frame is described; `--no-preview` leaves it out.
+30 seconds (`--describe-every`). Of the picture, only a preview of 32 × 18 pixels leaves the program; `--no-preview`
+keeps that back too. Every look's results go through a file in memory, `/run/user/<uid>/pi5-camera.live`; the log gets them at most
+every 2 seconds, and only what changed.
 
 | `--task` | Finds | Plugin | Model |
 | --- | --- | --- | --- |

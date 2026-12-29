@@ -20,12 +20,12 @@ import { CHIP_COMMAND, chipOf } from "./chip.ts";
 import { CameraId, type SightPlugin } from "./define.ts";
 import {
 	foundInThisRun,
+	type Glimpse,
 	HAILO,
 	isFor,
+	latestOf,
 	loadedOf,
-	newestOf,
 	PREVIEW,
-	previewNow,
 	previewOf,
 	recordOf,
 	SEES,
@@ -33,6 +33,7 @@ import {
 	STILL,
 	sessionsOf,
 	type TakenPreview,
+	withGlimpse,
 	withPreviews,
 	withRecords,
 } from "./records.ts";
@@ -44,6 +45,8 @@ const BACK = 1000;
 const PREVIEWS_BACK = 100;
 /** A program that said something this recently is live: it is silent for some seconds while a vision model looks. */
 const LIVE_MS = 10_000;
+
+const NO_GLIMPSE: Glimpse = { newest: null, preview: null };
 
 const NOTHING: Sight = {
 	pi: null,
@@ -84,6 +87,7 @@ export function serveSight(
 			const link = await ctx.get(PiLink, { pi });
 			let records: readonly SeesRecord[] = [];
 			let previews: readonly TakenPreview[] = [];
+			let glimpse = NO_GLIMPSE;
 			let quiet: ReturnType<typeof setTimeout> | undefined;
 			const take = (lines: readonly LogLine[], live: boolean) => {
 				const [before, shown] = [records, previews];
@@ -102,8 +106,7 @@ export function serveSight(
 					...(same
 						? {}
 						: {
-								newest: newestOf(records),
-								preview: previewNow(records, previews),
+								...latestOf(records, previews, glimpse),
 								sessions: sessionsOf(records, previews),
 							}),
 					live: live || now.value.live,
@@ -122,11 +125,20 @@ export function serveSight(
 					isFor(use)(record) &&
 					link.online.value &&
 					!records.some(isReplayOf(record));
+				// A new run starts with nothing seen.
+				if (record?.kind === "start") glimpse = NO_GLIMPSE;
 				take([line], live);
 				// A program says only what changed: whatever else it says, what it found last in this run holds.
 				const talks = line.text.startsWith(STILL) || record?.kind === "result" || record?.kind === "about";
 				const still = talks && link.online.value && foundInThisRun(records);
 				if (live || still) stayLive();
+			}, ctx);
+			// Many a second, between what the journal says: that starts and ends a view, and keeps what was seen.
+			await link.glimpse.on(({ value: text }) => {
+				if (!now.value.live) return;
+				const before = glimpse;
+				glimpse = withGlimpse(glimpse, text, use);
+				if (glimpse !== before) now.set({ ...now.value, ...latestOf(records, previews, glimpse) });
 			}, ctx);
 			/** Reads what the journal has, at the start and after each reconnect: nothing said meanwhile is missed. */
 			const read = async () => {

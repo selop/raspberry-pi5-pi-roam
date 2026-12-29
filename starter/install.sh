@@ -18,7 +18,7 @@ if [ "${1:-}" = --remove ]; then
     done <~/pi5-camera/stood-aside
     rm -f ~/.config/systemd/user/pi5-camera.service ~/pi5-camera/camera.env ~/pi5-camera/camera.py \
       ~/pi5-camera/models.py ~/pi5-camera/scdepthv3.hef ~/pi5-camera/switch.lock \
-      ~/pi5-camera/stood-aside ~/pi5-camera/asking ~/pi5-camera/held; rm -rf ~/pi5-camera/__pycache__ ~/pi5-camera/hailort.log
+      ~/pi5-camera/stood-aside ~/pi5-camera/asking ~/pi5-camera/held; rm -rf ~/pi5-camera/__pycache__ ~/pi5-camera/hailort.log "/run/user/$(id -u)/pi5-camera.live"
     rmdir ~/pi5-camera 2>/dev/null; systemctl --user daemon-reload'
   echo "Removed from $host."
   exit

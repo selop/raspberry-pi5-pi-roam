@@ -10,6 +10,7 @@ import {
 	method,
 	type PiRoamPrincipal,
 	reportError,
+	str,
 	untilAborted,
 	withCancel,
 } from "@earendil-works/pi-roam/v1";
@@ -42,6 +43,8 @@ export const PiMonitor = raspiPlugin.local("monitor", {
 		log: arr(LogLine),
 		/** Every line of the journal as it arrives (`PiLink`'s). */
 		line: event(LogLine),
+		/** Every line of the camera program's live file (`PiLink`'s). */
+		glimpse: event(str()),
 		/** Says someone restarts a service from here, so its alarm is no news. */
 		restarting: method(),
 	},
@@ -57,6 +60,7 @@ export function serveMonitor(host: FacetHost<PiRoamPrincipal>): void {
 		const history = self.writable<readonly Point[]>([]);
 		const log = self.writable<readonly LogLine[]>([]);
 		const lines = self.events<LogLine>();
+		const glimpses = self.events<string>();
 		let restartedAt: number | null = null;
 
 		/** Watches with `current` until `ctx` ends. */
@@ -109,6 +113,9 @@ export function serveMonitor(host: FacetHost<PiRoamPrincipal>): void {
 							lines.emit(line);
 							if (isRecord(line)) return;
 							log.set(withLine(log.value, { ...line, text: line.text.slice(0, LINE_MAX) }, LOG_MAX));
+						},
+						onLive: (line) => {
+							if (!stopped.signal.aborted) glimpses.emit(line.slice(0, 16_000));
 						},
 						onDown: (error) => {
 							cpu = undefined;
@@ -188,6 +195,7 @@ export function serveMonitor(host: FacetHost<PiRoamPrincipal>): void {
 			history: self.derive([history], ([value]) => [...value]),
 			log: self.derive([log], ([value]) => [...value]),
 			line: lines,
+			glimpse: glimpses,
 			restarting: async () => {
 				restartedAt = Date.now();
 				return null;
@@ -209,6 +217,7 @@ export function serveMonitor(host: FacetHost<PiRoamPrincipal>): void {
 			online: self.derive([monitor.now], ([{ status }]) => status === "online"),
 			clock: self.derive([monitor.now], ([{ snapshot }]) => snapshot?.at ?? 0),
 			line: monitor.line,
+			glimpse: monitor.glimpse,
 			history: async ({ prefix, limit }, ctx) => {
 				const { host, services } = settings();
 				if (services.length === 0) return { lines: [] };

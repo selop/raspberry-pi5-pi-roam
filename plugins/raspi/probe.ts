@@ -24,13 +24,18 @@ export function historyCommand(services: readonly ServiceName[], prefix: string,
 
 /**
  * A sample every 5 s between `@@begin <epoch>` and `@@end`, one `key value` per line. Beside it `journalctl -f` prints
- * each log line of the services as `log <json>` the moment it is written (the last 200 on connect). The braces make sh
+ * each log line of the services as `log <json>` the moment it is written (the last 200 on connect),
+ * and `tail` each line of a camera program's live file as `live <line>`. The braces make sh
  * read the whole script before it runs. `proc <pid> <percent> <comm>`: the top 5 by CPU since the sample before, from
  * the ticks in /proc/<pid>/stat, in percent of one core, as top shows it.
  */
 export function probeScript(services: readonly ServiceName[]): string {
 	const journal =
-		services.length === 0 ? "" : `journalctl ${journalOf(services)} -n 200 -f 2>/dev/null | sed -u 's/^/log /' &`;
+		services.length === 0
+			? ""
+			: `journalctl ${journalOf(services)} -n 200 -f 2>/dev/null | sed -u 's/^/log /' &
+# What changes many times a second stays out of the journal: a file in memory, there while its program runs.
+tail -n 0 -F "/run/user/$(id -u)/pi5-camera.live" 2>/dev/null | sed -u 's/^/live /' &`;
 	const shown = services.map(({ name, user }) => `  unit ${user ? "user" : "system"} ${quoted(name)}`).join("\n");
 	return `{
 exec </dev/null

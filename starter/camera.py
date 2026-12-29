@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 """A camera program for a Raspberry Pi 5 with an AI HAT+ 2 (Hailo-10H): says what it sees, as text.
 
-It looks through the camera twice a second and does one or more of four things on the chip, each with its own plugin:
+It looks through the camera ten times a second (--fps) and does one or more of four things on the chip, each with its own plugin:
 
     detection      what is there, as boxes                YOLO11
     pose           how people stand, as 17 body points    YOLOv8-pose
@@ -9,8 +9,8 @@ It looks through the camera twice a second and does one or more of four things o
     depth          how far everything is                  SC-DepthV3
 
 Each result is one `[SEES] {json}` line (docs/records.md). Frames stay in memory: what leaves it is a preview of 32 x 18
-pixels in the log, for the plugins to draw under the results; --no-preview keeps that back too. Make it
-yours: `look` is where the frames go by, and models.py turns what the chip answers into things. With a vision model it
+pixels, for the plugins to draw under the results; --no-preview keeps that back too. Every look's lines go through a file in
+memory (`Live`), and one every few seconds into the log, which would fill up otherwise. Make it yours: `look` is where the frames go by, and models.py turns what the chip answers into things. With a vision model it
 also answers questions about what it sees now: see `Questions`.
 
     camera.py                                    detection
@@ -32,7 +32,10 @@ import time
 TASKS = ("detection", "pose", "segmentation", "depth")
 SOURCE = "camera"
 FRAME = (640, 360)          # width and height of a frame, the camera's whole 16:9 view
-EVERY = 0.5                 # seconds between two looks
+FPS = 10                    # looks a second; fewer when the chip or the camera is slower
+LOG_EVERY = 2.0             # the fewest seconds between two results in the log while `Live` has them all,
+LOG_ALONE = 0.5             # and without it
+FINE = 0.1                  # `Live` says changes this much smaller than the log
 STILL = 4.0                 # seconds without a change after which a [STILL] line says so; the plugins call 10 s live
 MOVED = 0.03                # what counts as a change: a box moving this share of the frame,
 SWUNG = 0.06                # a body point this much,
@@ -40,7 +43,7 @@ DEEPER = 16                 # a depth map this much on average, of 0 to 255,
 WEAK = 0.55                 # or something coming or going that is surer than this: weaker ones flicker
 FRAME_WAIT = 10             # seconds without a frame after which the camera counts as stuck: the service starts again
 PREVIEW = (32, 18)          # width and height of the preview,
-PREVIEW_EVERY = 1.0         # the fewest seconds between two of them,
+PREVIEW_EVERY = 1.0         # the fewest seconds between two of them in the log,
 SHADE = 2                   # and what is news in one: a colour this many of its 16 steps off,
 PATCH = 3                   # in this many of its pixels
 QUESTION = "Describe what you see in one short sentence."
@@ -54,10 +57,47 @@ def log(line: str) -> None:
     print(line, file=sys.stderr, flush=True)
 
 
-def sees(kind: str, **fields) -> None:
+def sees_line(kind: str, **fields) -> str:
     """One record for the plugins; docs/records.md has the format."""
     record = {"kind": kind, "src": SOURCE, "t": now_ms(), **fields}
-    log("[SEES] " + json.dumps(record, ensure_ascii=False, separators=(",", ":")))
+    return "[SEES] " + json.dumps(record, ensure_ascii=False, separators=(",", ":"))
+
+
+def sees(kind: str, **fields) -> None:
+    log(sees_line(kind, **fields))
+
+
+class Live:
+    """The lines of every look, for whoever follows them now: a file in memory that only this user can read. It starts over
+    when it is full, and goes with the program."""
+    FULL = 1 << 20
+
+    def __init__(self):
+        self.path = os.environ.get("PI5_CAMERA_LIVE") or f"/run/user/{os.getuid()}/pi5-camera.live"
+        self.file = None
+        if os.path.isdir(os.path.dirname(self.path)):
+            try:
+                self.file = os.open(self.path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_APPEND, 0o600)
+            except OSError as why:
+                log(f"[HAILO] no live results: {why}")
+
+    def say(self, line: str) -> None:
+        if self.file is None:
+            return
+        try:
+            if os.fstat(self.file).st_size > self.FULL:
+                os.ftruncate(self.file, 0)
+            os.write(self.file, (line + "\n").encode())
+        except OSError as why:
+            log(f"[HAILO] no live results any more: {why}")
+            self.close()
+
+    def close(self) -> None:
+        if self.file is not None:
+            os.close(self.file)
+            self.file = None
+            if os.path.exists(self.path):
+                os.unlink(self.path)
 
 
 class Questions:
@@ -259,11 +299,11 @@ class Pretend:
         pass
 
 
-def changed(before: dict, now: dict) -> bool:
-    """Whether a result says something new. A still room needs no line in the log twice a second."""
+def changed(before: dict, now: dict, share: float = 1) -> bool:
+    """Whether a result says something new. A still room needs no line at every look. `share`: of what counts as a change."""
     if now["kind"] == "depth":
         old, new = bytes.fromhex(before["cells"]), bytes.fromhex(now["cells"])
-        return len(old) != len(new) or sum(abs(a - b) for a, b in zip(old, new)) > DEEPER * len(new)
+        return len(old) != len(new) or sum(abs(a - b) for a, b in zip(old, new)) > DEEPER * share * len(new)
 
     def apart(one: dict, other: dict) -> float:
         """How far two things of a kind are from each other: 1 is where it counts."""
@@ -278,7 +318,7 @@ def changed(before: dict, now: dict) -> bool:
         if same:
             nearest = min(same, key=lambda other: apart(thing, other))
             left.remove(nearest)
-            if apart(thing, nearest) > 1:
+            if apart(thing, nearest) > share:
                 return True
         elif thing["score"] >= WEAK:
             return True
@@ -312,34 +352,49 @@ def answer(eyes, frame, taken: int, ask: str, question: str) -> None:
     sees("answer", frame=taken, ask=ask, question=question, text=text, ms=ms)
 
 
-def look(eyes, tasks: list[str], questions: Questions, stop: threading.Event, seconds: float, describe_every: float,
-         preview: bool = True) -> None:
+def look(eyes, tasks: list[str], questions: Questions, live: Live, stop: threading.Event, seconds: float,
+         describe_every: float, preview: bool = True, fps: float = FPS) -> None:
     """Looks until `stop`, or for `seconds` (0: on and on)."""
     begun = time.monotonic()
     described = -math.inf
-    said: dict[str, dict] = {}              # the last result said of each task
+    every = 1 / fps
+    said: dict[str, dict] = {}              # the last result of each task in the log,
+    showed: dict[str, dict] = {}            # and in `live`
     spoke = begun
     asked = None                            # a question for the next frame
-    painted, shown = None, -math.inf        # the last preview said, and when
+    painted, shown = None, -math.inf        # the last preview in the log, and when,
+    glimpsed = None                         # and the last in `live`
     sees("start")
     try:
         while not stop.is_set() and (seconds == 0 or time.monotonic() - begun < seconds):
             looked = time.monotonic()
             frame, taken = eyes.frame(), now_ms()
             due = eyes.vlm and looked - described >= describe_every
+            # A frame with words is always in the log, with its results: the plugins show them beside the words.
+            words = bool(due or asked)
             # Before the results of the same frame: the plugins draw them on it.
-            if preview and (due or asked or looked - shown >= PREVIEW_EVERY - EVERY / 2):
+            if preview:
                 pixels = eyes.preview(frame)
-                if due or asked or painted is None or repainted(painted, pixels):
+                line = "[PREVIEW] " + json.dumps({"src": SOURCE, "t": taken, "columns": PREVIEW[0], "rows": PREVIEW[1],
+                                                  "pixels": pixels}, separators=(",", ":"))
+                if glimpsed is None or repainted(glimpsed, pixels):
+                    glimpsed = pixels
+                    live.say(line)
+                gap = LOG_EVERY if live.file is not None else PREVIEW_EVERY
+                if words or painted is None or (looked - shown >= gap - every / 2 and repainted(painted, pixels)):
                     painted, shown = pixels, looked
-                    log("[PREVIEW] " + json.dumps({"src": SOURCE, "t": taken, "columns": PREVIEW[0], "rows": PREVIEW[1],
-                                                   "pixels": pixels}, separators=(",", ":")))
+                    log(line)
+            gap = LOG_EVERY if live.file is not None else LOG_ALONE
+            calm = looked - spoke >= gap - every / 2
             for task in tasks:
                 result = eyes.run(task, frame)
-                # Results of a frame with words are always said: the plugins show them beside the words.
-                if due or asked or task not in said or changed(said[task], result):
+                line = sees_line(**{"t": taken, **result})
+                if task not in showed or changed(showed[task], result, FINE):
+                    showed[task] = result
+                    live.say(line)
+                if words or task not in said or (calm and changed(said[task], result)):
                     said[task], spoke = result, looked
-                    sees(**{"t": taken, **result})
+                    log(line)
             if looked - spoke >= STILL:
                 spoke = looked
                 log("[STILL] " + json.dumps({"src": SOURCE, "t": taken}, separators=(",", ":")))
@@ -350,7 +405,7 @@ def look(eyes, tasks: list[str], questions: Questions, stop: threading.Event, se
                 described = looked
                 text, ms = say_to(eyes, frame, QUESTION, 32)
                 sees("about", frame=taken, text=text, ms=ms)
-            asked = questions.next(looked + EVERY - time.monotonic())
+            asked = questions.next(looked + every - time.monotonic())
     finally:
         sees("end")
 
@@ -363,6 +418,13 @@ def tasks_of(text: str) -> list[str]:
     return list(dict.fromkeys(tasks))
 
 
+def fps_of(text: str) -> float:
+    fps = float(text)
+    if not 0.1 <= fps <= 30:
+        raise argparse.ArgumentTypeError("0.1 to 30")
+    return fps
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Says what the camera sees, as text.")
     parser.add_argument("--task", type=tasks_of, default=["detection"], metavar="TASK[,TASK]", help=", ".join(TASKS))
@@ -370,6 +432,7 @@ def main() -> int:
     for task in TASKS:
         parser.add_argument(f"--{task}-model", metavar="HEF", help=f"another model file for {task}, of the same family")
     parser.add_argument("--vlm", metavar="HEF", help="a vision model, for descriptions and answers")
+    parser.add_argument("--fps", type=fps_of, default=FPS, metavar="N", help=f"looks a second, {FPS} unless you say otherwise")
     parser.add_argument("--describe-every", type=float, default=30, metavar="SECONDS")
     parser.add_argument("--min-score", type=float, default=0.45)
     parser.add_argument("--no-preview", action="store_true", help="results only, no coarse picture under them")
@@ -392,15 +455,15 @@ def main() -> int:
         except NotReady as why:
             log(str(why))
             return 1
-    questions = Questions()
+    questions, live = Questions(), Live()
     try:
-        look(eyes, args.task, questions, stop, args.seconds, args.describe_every,
-             not args.no_preview)
+        look(eyes, args.task, questions, live, stop, args.seconds, args.describe_every, not args.no_preview, args.fps)
     except NotReady as why:
         log(str(why))
         return 1
     finally:
         questions.close()
+        live.close()
         eyes.close()
     return 0
 

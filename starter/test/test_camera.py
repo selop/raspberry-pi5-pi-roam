@@ -3,6 +3,7 @@ import os
 import socket
 import sys
 import tempfile
+import threading
 import unittest
 import unittest.mock
 
@@ -63,6 +64,29 @@ class Preview(unittest.TestCase):
         self.assertFalse(camera.repainted(plain, "878" * 576))
         self.assertFalse(camera.repainted(plain, "fff" * 2 + "777" * 574))
         self.assertTrue(camera.repainted(plain, "fff" * 3 + "777" * 573))
+
+
+class Fast(unittest.TestCase):
+    def test_every_look_is_live_and_few_are_in_the_log(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path, nowhere = os.path.join(folder, "live"), os.path.join(folder, "none", "s")
+            with unittest.mock.patch.dict(os.environ, PI5_CAMERA_LIVE=path, PI5_CAMERA_SOCKET=nowhere):
+                live, questions = camera.Live(), camera.Questions()
+            self.assertEqual(os.stat(path).st_mode & 0o777, 0o600)
+            logged, eyes = [], camera.Pretend()
+            eyes.vlm = False                                  # nothing to wait for
+            with unittest.mock.patch.object(camera, "log", logged.append):
+                camera.look(eyes, ["pose"], questions, live, threading.Event(), 1.5, 60, True, 20)
+            with open(path) as file:
+                lines = file.read().splitlines()
+            self.assertGreater(sum(line.startswith("[SEES]") for line in lines), 12)
+            self.assertIn(sum('"poses"' in line for line in logged), (1, 2))
+            live.FULL = 10
+            live.say("[SEES] the last")
+            with open(path) as file:
+                self.assertEqual(file.read(), "[SEES] the last\n")
+            live.close()
+            self.assertFalse(os.path.exists(path))
 
 
 if __name__ == "__main__":

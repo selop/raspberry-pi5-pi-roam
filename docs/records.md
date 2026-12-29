@@ -30,10 +30,20 @@ out of the monitor's log. [`starter/camera.py`](../starter/camera.py) prints the
 - `outline`: 3 to 200 points `[x, y]` around the thing.
 - `cells`: how far each cell is, row by row, two hex digits each: `00` the nearest, `ff` the farthest. At most 4096 cells; 32 by
   18 is plenty.
-- One frame may have several results, one record each with the same `t`. One to two frames a second are plenty; they count as live
+- One frame may have several results, one record each with the same `t`. One to two frames a second are plenty in the journal; they count as live
   for 10 seconds.
 - Say what changed, not the same thing over and over: a still room in full, twice a second, fills a Raspberry Pi's log in a day. While
   nothing changes, one `[STILL] {"src":"camera","t":1797800004500}` every 4 seconds keeps the last results live.
+
+## Many a second
+
+The journal is on the SD card, and has a limit: results ten times a second push everybody else's lines out of it. So print one
+every second or two there, and append every one, as the same line, to `/run/user/<uid>/pi5-camera.live`: a file in memory that
+the monitor follows while your program runs. The plugins draw what comes from either.
+
+- The journal says first that something is seen, and keeps the view live: a result at the start, then changes or `[STILL]`.
+- `[SEES]` results and `[PREVIEW]` lines alone. Whoever isn't looking just then misses them: words belong in the journal.
+- Truncate the file when it gets big, and remove it at the end. The monitor signs in as the user who runs the program, or finds none.
 
 ## Preview: the frame in a few big pixels
 
@@ -46,7 +56,7 @@ Optional: the plugins draw the results on it, or on an empty frame without one.
 - `pixels`: row by row from the top left, three hex digits each: red, green, blue. It fills the 16:9 frame. At most 4096 pixels;
   32 by 18 shows a room without showing who is in it well.
 - Print it before the results of the same `t`, and with every frame you describe: its thumbnail needs the same `t`.
-- One a second is plenty, and none while nothing changes. The journal keeps them as long as the rest of the log, so everyone who
+- One a second is plenty in the journal, and none while nothing changes. The journal keeps them as long as the rest of the log, so everyone who
   can read the log can see them. Leave them out where that is too much.
 
 ## Words and sessions

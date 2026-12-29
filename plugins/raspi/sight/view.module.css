@@ -104,9 +104,9 @@
 	position: absolute;
 	box-sizing: border-box;
 	transition:
-		inset 0.4s linear,
-		width 0.4s linear,
-		height 0.4s linear;
+		inset 0.12s linear,
+		width 0.12s linear,
+		height 0.12s linear;
 }
 
 .box[data-boxed] {

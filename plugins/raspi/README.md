@@ -25,8 +25,8 @@ Make one for each Raspberry Pi.
 ## How it reads the Pi
 
 One `ssh <host> sh -s` stays open while Pi runs, also with no page open. The script it sends prints a sample every 5 s
-from `/proc`, `/sys`, `systemctl` and `vcgencmd`, and follows the services' journal, so a log line shows within a
-second (records for programs, `[TAG] {json}`, stay out of the log). After a drop it connects again (2 s, doubling to a minute). Cameras are what `rpicam-hello` lists, asked when the
+from `/proc`, `/sys`, `systemctl` and `vcgencmd`, and follows the services' journal and a camera program's
+live file ([the records](../../docs/records.md#many-a-second)), so a log line shows within a second (records for programs, `[TAG] {json}`, stay out of the log). After a drop it connects again (2 s, doubling to a minute). Cameras are what `rpicam-hello` lists, asked when the
 kernel's video devices change and once a minute; who uses one, only for programs of the SSH user. What a model doesn't tell (the 5 V supply before
 the Pi 5, a fan) is left out. System services' logs need the SSH user in the `systemd-journal` or `adm` group.
 

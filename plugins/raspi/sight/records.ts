@@ -202,13 +202,13 @@ export function withPreviews(
 }
 
 /** The newest preview of the run the newest result is from: another run's shows another scene. */
-export function previewNow(records: readonly SeesRecord[], previews: readonly TakenPreview[]): Preview | null {
+export function previewNow(records: readonly SeesRecord[], previews: readonly TakenPreview[]): TakenPreview | null {
 	const newest = newestOf(records);
 	if (newest === null) return null;
 	const starts = records.flatMap(({ kind, source, t }) => (kind === "start" && source === newest.source ? [t] : []));
 	const from = starts.findLast((t) => t <= newest.t) ?? Number.NEGATIVE_INFINITY;
 	const until = starts.find((t) => t > newest.t) ?? Number.POSITIVE_INFINITY;
-	return previews.findLast(({ source, t }) => source === newest.source && t >= from && t < until)?.preview ?? null;
+	return previews.findLast(({ source, t }) => source === newest.source && t >= from && t < until) ?? null;
 }
 
 type Building = Session & { readonly results: Map<number, Result>; readonly seen: Set<string> };
@@ -305,6 +305,33 @@ const newer = (best: About | undefined, each: About) => (best === undefined || e
 export function newestOf(records: readonly SeesRecord[]): Sight["newest"] {
 	const newest = records.findLast((record) => record.kind === "result");
 	return newest?.kind === "result" ? { t: newest.t, source: newest.source, result: newest.result } : null;
+}
+
+/** What a live file said last: newer than the journal's, and only good while the program runs. */
+export type Glimpse = { readonly newest: Sight["newest"]; readonly preview: TakenPreview | null };
+
+/** `glimpse` with a line of the live file, for a plugin showing `use`; the same one when the line says nothing new for it. */
+export function withGlimpse(glimpse: Glimpse, text: string, use: UseCase): Glimpse {
+	const preview = previewOf({ text });
+	if (preview !== undefined) return { ...glimpse, preview };
+	const record = recordOf({ text, cursor: "" });
+	if (record?.kind !== "result" || !isFor(use)(record)) return glimpse;
+	const { t, source, result } = record;
+	return { ...glimpse, newest: { t, source, result } };
+}
+
+/** The newest result and its preview, of what the journal has and `glimpse`. */
+export function latestOf(
+	records: readonly SeesRecord[],
+	previews: readonly TakenPreview[],
+	glimpse: Glimpse,
+): Pick<Sight, "newest" | "preview"> {
+	const kept = newestOf(records);
+	// Something is said in the journal first: without it, or from elsewhere, a glimpse is another run's.
+	const goesOn = kept !== null && glimpse.newest?.source === kept.source && glimpse.newest.t > kept.t;
+	const shown = previewNow(records, previews);
+	const newer = kept !== null && glimpse.preview?.source === kept.source && glimpse.preview.t > (shown?.t ?? kept.t);
+	return { newest: goesOn ? glimpse.newest : kept, preview: (newer ? glimpse.preview : shown)?.preview ?? null };
 }
 
 /** Whether the program found something since it last started: an older run's results say nothing about now. */

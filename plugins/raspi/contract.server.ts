@@ -18,6 +18,8 @@ export const PiLink = raspiPlugin.local("link", {
 		 * again after a reconnect: tell them apart by `cursor`.
 		 */
 		line: event(LogLine),
+		/** Each line of the camera program's live file (`docs/records.md`): records too fast for the journal, never repeated. */
+		glimpse: event(str()),
 		/** The newest `limit` journal lines starting with `prefix`, oldest first, as far back as the Pi keeps them. */
 		history: method(
 			obj({ prefix: str({ min: 1, max: 100 }), limit: int({ min: 1, max: 2000 }) }),

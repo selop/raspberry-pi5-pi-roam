@@ -25,6 +25,8 @@ export type Probe = {
 	readonly onBlock: (block: Block) => void;
 	/** A log line's JSON. */
 	readonly onLog: (json: string) => void;
+	/** A line of the camera program's live file. */
+	readonly onLive: (line: string) => void;
 	/** The connection ended or never came, in ssh's words. */
 	readonly onDown: (why: string) => void;
 };
@@ -53,7 +55,7 @@ export async function follow(probe: Probe, signal: AbortSignal): Promise<void> {
 }
 
 /** One connection, until it ends; why it did. */
-function once({ host, script, onBlock, onLog }: Probe, signal: AbortSignal): Promise<string> {
+function once({ host, script, onBlock, onLog, onLive }: Probe, signal: AbortSignal): Promise<string> {
 	return new Promise((resolve) => {
 		const child = spawn("ssh", [...OPTIONS, "--", host, "sh -s"], { stdio: "pipe" });
 		const stop = () => child.kill();
@@ -85,6 +87,7 @@ function once({ host, script, onBlock, onLog }: Probe, signal: AbortSignal): Pro
 			rest = lines.pop()!;
 			for (const line of lines) {
 				if (line.startsWith("log ")) onLog(line.slice(4));
+				else if (line.startsWith("live ")) onLive(line.slice(5));
 				else if (line.startsWith("@@begin ")) block = { at: Number(line.slice(8)), lines: [] };
 				else if (line === "@@end" && block !== undefined) {
 					expectWithin(STALL_MS);

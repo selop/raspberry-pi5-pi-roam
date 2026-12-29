@@ -5,6 +5,7 @@ import { describe, it } from "node:test";
 import {
 	foundInThisRun,
 	isFor,
+	latestOf,
 	loadedOf,
 	newestOf,
 	previewNow,
@@ -12,6 +13,7 @@ import {
 	recordOf,
 	type SeesRecord,
 	sessionsOf,
+	withGlimpse,
 	withPreviews,
 	withRecords,
 } from "../sight/records.ts";
@@ -179,7 +181,7 @@ describe("a preview", () => {
 		const later = Array.from({ length: 100 }, (_, n) => taken(79_000 + n, "222222"));
 		const previews = withPreviews([], [taken(1000, "000000"), taken(60_500, "111111"), ...later], ALL);
 		assert.equal(previews.length, 41);
-		assert.equal(previewNow(ALL, previews)?.pixels, "222222");
+		assert.equal(previewNow(ALL, previews)?.preview.pixels, "222222");
 		const [watch] = sessionsOf(ALL, previews);
 		assert.deepEqual(
 			watch!.described.map(({ preview }) => preview?.pixels),
@@ -188,6 +190,25 @@ describe("a preview", () => {
 		const again = withRecords(ALL, [{ kind: "start", source: "watch", t: 78_500, cursor: "again" }]);
 		assert.equal(previewNow(again, later), null, "another run's");
 	});
+});
+
+it("shows what the live file says between two lines of the journal, for its own use case and run", () => {
+	const none = { newest: null, preview: null };
+	const line = (record: object) => `[SEES] ${JSON.stringify({ src: "watch", ...record })}`;
+	const newest = newestOf(ALL)!;
+	const boxes = (t: number) => line({ kind: "boxes", t, things: [] });
+	const later = withGlimpse(none, boxes(newest.t + 100), "boxes");
+	assert.equal(latestOf(ALL, [], later).newest?.t, newest.t + 100);
+	assert.equal(withGlimpse(none, line({ kind: "depth", t: 1, columns: 1, rows: 1, cells: "00" }), "boxes"), none);
+	assert.equal(withGlimpse(none, "half a li", "boxes"), none);
+	assert.equal(
+		latestOf(ALL, [], withGlimpse(none, boxes(newest.t - 100), "boxes")).newest?.t,
+		newest.t,
+		"an older one",
+	);
+	assert.equal(latestOf([], [], later).newest, null, "nothing in the journal yet");
+	const pixels = `[PREVIEW] ${JSON.stringify({ src: "watch", t: newest.t + 100, columns: 1, rows: 1, pixels: "abc" })}`;
+	assert.equal(latestOf(ALL, [], withGlimpse(none, pixels, "boxes")).preview?.pixels, "abc");
 });
 
 it("reads what the chip runs", () => {
