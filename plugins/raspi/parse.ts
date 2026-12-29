@@ -107,6 +107,7 @@ export function parseBlock({ at, lines }: Block, before?: Cpu): { snapshot: Snap
 	const services: Service[] = [];
 	const cameras: NonNullable<Snapshot["cameras"]> = [];
 	const microphones: NonNullable<Snapshot["microphones"]> = [];
+	const displays: NonNullable<Snapshot["displays"]> = [];
 	const users = new Set<string>();
 	let program: Snapshot["program"] = null;
 	const holders: Snapshot["holders"] = [];
@@ -127,6 +128,16 @@ export function parseBlock({ at, lines }: Block, before?: Cpu): { snapshot: Snap
 		} else if (key === "microphone") {
 			const match = /^(live|quiet) (.+)$/.exec(value);
 			if (match) microphones.push({ name: match[2]!, live: match[1] === "live" });
+		} else if (key === "display") {
+			const match = /^(\S+) (\S+) (on|off) (touch|plain)$/.exec(value);
+			const size = /^(\d+)x(\d+)/.exec(match?.[2] ?? "");
+			if (match)
+				displays.push({
+					name: match[1]!,
+					size: size === null ? null : `${size[1]} × ${size[2]}`,
+					on: match[3] === "on",
+					touch: match[4] === "touch",
+				});
 		} else if (key === "program") {
 			const at = `${value} `.indexOf(" ");
 			const options = value.slice(at + 1).trim();
@@ -170,6 +181,7 @@ export function parseBlock({ at, lines }: Block, before?: Cpu): { snapshot: Snap
 			chip: chipOf(text("chip")),
 			network: networkOf(text("net")),
 			microphones: values.has("microphones") ? microphones : null,
+			displays: values.has("displays") ? displays : null,
 			cameraUsers: [...users],
 			program,
 			holders,

@@ -10,9 +10,11 @@
 
 It hears the assistant's own records (docs/speech-records.md) on a socket, and presses its button on another: it needs no network,
 and knows nothing but them. What it is drawn with, GTK and Cairo, comes with Raspberry Pi OS's desktop. Hold a finger on it for three
-seconds to close it. Make it yours: the colours are below, POSES is how it looks in each state, and `draw` is the drawing.
+seconds to close it. Make it yours: the colours are below, POSES is how it looks in each state, and `draw` is the drawing. Or draw another
+character: a folder with a look.py, whose class `Look` has `pressed`, `step`, `lively` and `paint` as `Face` has here.
 
     face.py                      full screen
+    face.py --look FOLDER        another character
     face.py --pretend            goes through everything it can show, without an assistant
     face.py --pictures FOLDER    a PNG of each state, without a screen
 """
@@ -33,6 +35,7 @@ MOUTH = (1.00, 0.93, 0.82)
 CHEEKS = (0.93, 0.42, 0.24)
 SIZE = (800, 480)               # what it is drawn for; any other screen shows it as big as it fits
 FPS = 30
+CALM = 12                       # pictures a second while it rests
 HOLD = 3.0                      # seconds a finger has to stay to close it
 SULK = 3.0                      # seconds it shows that something failed
 LOST = 60.0                     # seconds without a word from the assistant after which its turn counts as over
@@ -127,6 +130,7 @@ class Face:
         self.level = 0.0
         self.blink, self.glance, self.gaze = 1.0, 2.0, (0.0, 0.0)
         self.pressed = False
+        self.shape, self.still = (), False
 
     def step(self, state: str, loud: float, now: float, passed: float) -> None:
         aim = POSES[state]
@@ -145,11 +149,21 @@ class Face:
         self.level += (loud - self.level) * (1 - math.exp(-passed * 14))
         if now > self.blink + 0.18:
             self.blink = now + self.random.uniform(2, 6)
+        shape = tuple(round(getattr(self.pose, each.name), 2) for each in fields(self.pose))
+        self.still = state == "awake" and shape == self.shape and self.lids(now) == 1
+        self.shape = shape
 
     def lids(self, now: float) -> float:
         """How open a blink leaves the eyes."""
         into = (now - self.blink) / 0.18
         return abs(2 * into - 1) if 0 <= into <= 1 else 1.0
+
+    def lively(self) -> bool:
+        """Whether it needs every picture; else a dozen a second do."""
+        return not self.still
+
+    def paint(self, ink, width: int, height: int, now: float, hint: str = "") -> None:
+        draw(ink, width, height, self.pose, self.level, self.lids(now), now, hint)
 
 
 def draw(ink, width: int, height: int, pose: Pose, level: float, lids: float, now: float, hint: str = "") -> None:
@@ -331,27 +345,39 @@ class Pretend:
         pass
 
 
-def pictures(folder: str) -> None:
+def look_of(folder: str | None, seed: int | None = None):
+    """The face here, or the one in a folder's look.py."""
+    if folder is None:
+        return Face(seed)
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("look", os.path.join(folder, "look.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.Look(seed)
+
+
+def pictures(folder: str, look: str | None) -> None:
     import cairo
     os.makedirs(folder, exist_ok=True)
-    for state, pose in POSES.items():
+    for state in POSES:
+        face = look_of(look, seed=1)
+        for n in range(55):     # long enough to get there, and no blink yet
+            face.step(state, 0.6, n / FPS, 1 / FPS)
         paper = cairo.ImageSurface(cairo.FORMAT_RGB24, *SIZE)
-        if state == "speaking":
-            pose = replace(pose, mouth=0.6)
-        draw(cairo.Context(paper), *SIZE, pose, 0.6, 1.0, 1.9)
+        face.paint(cairo.Context(paper), *SIZE, 1.9)
         paper.write_to_png(os.path.join(folder, f"{state}.png"))
 
 
-def show(assistant, language: str) -> int:
+def show(assistant, look: str | None, language: str) -> int:
     import gi
     gi.require_version("Gtk", "3.0")
     gi.require_version("Gdk", "3.0")
     gi.require_foreign("cairo")
     from gi.repository import Gdk, GLib, Gtk
 
-    mind, face = Mind(), Face()
+    mind, face = Mind(), look_of(look)
     window, area = Gtk.Window(title="Face"), Gtk.DrawingArea()
-    at = {"frame": time.monotonic(), "look": 0.0, "press": None, "hint": -math.inf, "drawn": None}
+    at = {"frame": time.monotonic(), "look": 0.0, "press": None, "hint": -math.inf, "drawn": 0}
 
     def tick() -> bool:
         now = time.monotonic()
@@ -366,18 +392,15 @@ def show(assistant, language: str) -> int:
         state = mind.now(now)
         face.step(state, mind.loud(now), now, min(now - at["frame"], 0.2))
         at["frame"] = now
-        # Resting, it needs only a few pictures a second, but for a blink or a glance.
-        moving = state != "awake" or face.lids(now) < 1 or at["drawn"] is None
-        look = tuple(round(getattr(face.pose, each.name), 2) for each in fields(face.pose))
-        if moving or look != at["drawn"] or int(now * 8) != at.get("eighth"):
-            at["drawn"], at["eighth"] = look, int(now * 8)
+        if face.lively() or int(now * CALM) != at["drawn"]:
+            at["drawn"] = int(now * CALM)
             area.queue_draw()
         return True
 
     def paint(_, ink) -> None:
         now = time.monotonic()
         hint = HINTS[language] if now - at["hint"] < 3 else ""
-        draw(ink, area.get_allocated_width(), area.get_allocated_height(), face.pose, face.level, face.lids(now), now, hint)
+        face.paint(ink, area.get_allocated_width(), area.get_allocated_height(), now, hint)
 
     def down(_, event) -> bool:
         if event.type == Gdk.EventType.BUTTON_PRESS:
@@ -415,16 +438,17 @@ def show(assistant, language: str) -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="A face for the voice assistant.")
+    parser.add_argument("--look", metavar="FOLDER", help="another character: a folder with its look.py")
     parser.add_argument("--language", choices=tuple(HINTS), default="en")
     parser.add_argument("--pretend", action="store_true", help="everything it can show, without an assistant")
     parser.add_argument("--pictures", metavar="FOLDER", help="a PNG of each state, then the end")
     args = parser.parse_args()
     if args.pictures:
-        pictures(args.pictures)
+        pictures(args.pictures, args.look)
         return 0
     assistant = Pretend() if args.pretend else Assistant()
     try:
-        return show(assistant, args.language)
+        return show(assistant, args.look, args.language)
     finally:
         assistant.close()
 

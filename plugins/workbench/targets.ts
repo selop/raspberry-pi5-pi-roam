@@ -29,6 +29,7 @@ const BEHIND: Readonly<Record<Part, readonly Case[]>> = {
 	supply: ["monitor"],
 	camera: ["detection"],
 	microphone: ["speech"],
+	display: ["monitor"],
 	hat: ["detection", "pose", "segmentation", "depth"],
 };
 
@@ -72,6 +73,7 @@ export function useTargets(place: WorkspaceId): Readonly<Record<Part, readonly T
 			supply: BEHIND.supply.flatMap(targets),
 			camera: BEHIND.camera.flatMap(targets),
 			microphone: BEHIND.microphone.flatMap(targets),
+			display: BEHIND.display.flatMap(targets),
 		};
 	}, [place, near, below, makes]);
 }

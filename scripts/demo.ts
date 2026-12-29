@@ -106,7 +106,7 @@ async function record(name: Demo): Promise<void> {
 			const shot = join(frames, `${String(shots.length).padStart(4, "0")}.png`);
 			if (name === "workbench") {
 				// The picture alone.
-				const clip = { x: 390, y: 76, width: 804, height: 412, scale: 1 };
+				const clip = { x: 390, y: 76, width: 804, height: 478, scale: 1 };
 				const { data } = (await page.browser.call("Page.captureScreenshot", {
 					format: "png",
 					clip,

@@ -2,13 +2,10 @@
 // scene is drawn at the top of the start block, in place of Pi's mark, or under the composer should that block be gone.
 // The picture is for the eye and the mouse: what one can do is in the labels, which are links and buttons.
 
-import { Button, IconButton } from "@earendil-works/elanor-react";
 import { type AnyKind, bool, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import {
 	AddThing,
-	CompressIcon,
 	createPortal,
-	OpenInFullIcon,
 	Popover,
 	plugin,
 	useLinks,
@@ -31,10 +28,10 @@ import {
 import { SAG } from "../raspi/alarms.ts";
 import { type Now, type PiId, PiKind, type Task } from "../raspi/contract.ts";
 import { UseCaseSwitch } from "../raspi/sight/switch.tsx";
-import { attachedOf } from "./attached.ts";
+import { attachedOf, ribbonDisplay } from "./attached.ts";
 import { ChipHold, type ChipNow } from "./chip-hold.tsx";
-import { closeUp, WHOLE } from "./frame.ts";
-import { anchors, type Load, type Part, scene } from "./hardware.ts";
+import { closeUp, WHOLE, WITH_DISPLAY } from "./frame.ts";
+import { anchors, type Load, type Part, type Shows, scene } from "./hardware.ts";
 import { messages } from "./messages.ts";
 import { useGlide } from "./motion.ts";
 import { type Flat, type Painted, paint, type Vec, view } from "./solids.ts";
@@ -44,6 +41,8 @@ import styles from "./workbench.module.css";
 const web = plugin("selop.workbench");
 /** Whether the person last left it taken apart, on this device. */
 const Apart = web.pageSlot("apart", { initial: true, stored: { version: 1, schema: bool() } });
+/** Whether there was a display last time, on this device: the picture has its height from the start. */
+const Shown = web.pageSlot("display", { initial: false, stored: { version: 1, schema: bool() } });
 /** Whether it came apart before their eyes since the page loaded. */
 const Played = web.pageSlot<boolean>("played", { initial: false });
 
@@ -125,7 +124,7 @@ function Workbench({ place }: { readonly place: WorkspaceId }) {
 		(way(part) ?? way("pi"))?.click();
 	};
 	const watched = targets?.pi[0]?.kind === "open" ? targets.pi[0].found : undefined;
-	const label = (part: Part, state: ReactNode): ReactNode => (
+	const label = (part: Part, state: ReactNode, name: Part | "plainDisplay" = part): ReactNode => (
 		<div
 			className={styles.label}
 			data-over={over === part ? "" : undefined}
@@ -139,7 +138,7 @@ function Workbench({ place }: { readonly place: WorkspaceId }) {
 				pi={part === "hat" ? watched : undefined}
 				targets={targets?.[part]}
 			>
-				<span className={styles.title}>{t(compact ? SHORT[part] : part)}</span>
+				<span className={styles.title}>{t(compact ? SHORT[part] : name)}</span>
 				<span className={styles.state}>{state}</span>
 			</Way>
 		</div>
@@ -149,6 +148,11 @@ function Workbench({ place }: { readonly place: WorkspaceId }) {
 	const sight = targets?.hat.find((target) => target.kind === "open");
 	const now = useNow(place, targets?.pi[0]);
 	const attached = attachedOf(now?.snapshot ?? null);
+	const [shown, setShown] = usePageSlot(Shown);
+	const withDisplay = attached.display === "unknown" ? shown : attached.display === "here";
+	useLayoutEffect(() => setShown(withDisplay), [withDisplay, setShown]);
+	const screen = ribbonDisplay(now?.snapshot?.displays ?? null);
+	const shows: Shows | undefined = withDisplay ? (screen?.on === false ? "off" : "on") : undefined;
 	const gone = (["hat", "camera", "cooler", "microphone"] as const).filter((part) => attached[part] === "missing");
 	const hatState = (): ReactNode => {
 		if (attached.hat === "missing") return t("notConnected");
@@ -165,12 +169,20 @@ function Workbench({ place }: { readonly place: WorkspaceId }) {
 			</>
 		);
 	};
+	const screenState = (): string =>
+		[...(shows === "off" ? [t("dark")] : []), ...(screen?.size == null ? [] : [screen.size])].join(" · ") || "DSI";
 	const cameraState = (): string => {
 		if (attached.camera === "missing") return t("notConnected");
 		return camera?.kind === "make" && !compact ? t("setUp", t("detection")) : t("detection");
 	};
 	return (
-		<section aria-label={t("scene")} className={styles.bench} data-compact={compact ? "" : undefined} ref={bench}>
+		<section
+			aria-label={t("scene")}
+			className={styles.bench}
+			data-compact={compact ? "" : undefined}
+			data-display={shows}
+			ref={bench}
+		>
 			{sight === undefined ? null : <ChipHold key={sight.found.thing} onChip={setChip} target={sight} />}
 			<Scene
 				compact={compact}
@@ -181,9 +193,13 @@ function Workbench({ place }: { readonly place: WorkspaceId }) {
 				onYaw={setYaw}
 				open={open}
 				over={over}
+				shows={shows}
 				yaw={yaw}
 			/>
 			<div className={styles.labels} ref={labels}>
+				{compact || shows === undefined
+					? null
+					: label("display", screenState(), screen?.touch === false ? "plainDisplay" : "display")}
 				{label("camera", cameraState())}
 				{label("hat", hatState())}
 				{compact ? null : label("cooler", <CoolerState gone={attached.cooler === "missing"} now={now} />)}
@@ -191,21 +207,16 @@ function Workbench({ place }: { readonly place: WorkspaceId }) {
 				{label("pi", <PiState target={targets?.pi[0]} />)}
 				{compact ? null : label("supply", <SupplyState now={now} />)}
 			</div>
-			<div className={styles.toggle}>
-				{compact ? (
-					<IconButton
-						aria-label={t(apart ? "together" : "apart")}
-						hierarchy="secondary"
-						onClick={() => setApart(!apart)}
-					>
-						{apart ? <CompressIcon /> : <OpenInFullIcon />}
-					</IconButton>
-				) : (
-					<Button density="compact" hierarchy="tertiary" onClick={() => setApart(!apart)}>
-						{t(apart ? "together" : "apart")}
-					</Button>
-				)}
-			</div>
+			<button
+				aria-label={compact ? t(apart ? "together" : "apart") : undefined}
+				className={styles.toggle}
+				data-apart={apart ? "" : undefined}
+				onClick={() => setApart(!apart)}
+				type="button"
+			>
+				<Stack open={open} />
+				{compact ? null : t(apart ? "together" : "apart")}
+			</button>
 			{adding === undefined ? null : (
 				<AddThing
 					start={{ kind: adding.name }}
@@ -219,6 +230,20 @@ function Workbench({ place }: { readonly place: WorkspaceId }) {
 	);
 }
 
+/** The hardware as three small plates (the board, the cooler, the HAT), as far apart as the picture is `open`. */
+function Stack({ open }: { readonly open: number }) {
+	const gap = 2.6 + 3 * open;
+	return (
+		<svg aria-hidden="true" className={styles.stack} viewBox="0 0 24 24">
+			{[1, 0, -1].map((level) => (
+				<g key={level} transform={`translate(0 ${(level * gap).toFixed(2)})`}>
+					<path d="M12 7.2L21 12L12 16.8L3 12Z" />
+				</g>
+			))}
+		</svg>
+	);
+}
+
 /** The parts' names where there is little room. */
 const SHORT = {
 	camera: "cameraShort",
@@ -227,6 +252,7 @@ const SHORT = {
 	cooler: "cooler",
 	supply: "supply",
 	microphone: "microphone",
+	display: "display",
 } as const;
 
 /** Whether `element` is too narrow for labels beside the picture; known before the first paint. */
@@ -464,6 +490,8 @@ type SceneProps = {
 	readonly gone: string;
 	readonly load: Load;
 	readonly open: number;
+	/** What the display shows; none is drawn without. */
+	readonly shows: Shows | undefined;
 	readonly yaw: number;
 	readonly over: Part | undefined;
 	readonly onYaw: (yaw: number) => void;
@@ -492,11 +520,14 @@ function scrollerOf(element: Element): Element | undefined {
 }
 
 /** The picture: drag it sideways to turn it, press a part to go where its label goes. */
-function Scene({ compact, gone, load, open, yaw, over, onYaw, onOver, onPress }: SceneProps) {
+function Scene({ compact, gone, load, open, shows, yaw, over, onYaw, onOver, onPress }: SceneProps) {
 	const seen = useMemo(() => view(yaw, CENTER, ZOOM, MIDDLE), [yaw]);
-	const solids = useMemo(() => scene(open, load), [open, load]);
+	const solids = useMemo(() => scene(open, load, shows), [open, load, shows]);
 	const painted = useMemo(() => paint(solids, seen), [solids, seen]);
-	const { x, y, width, height } = useMemo(() => (compact ? closeUp(open, seen) : WHOLE), [compact, open, seen]);
+	const { x, y, width, height } = useMemo(
+		() => (compact ? closeUp(open, seen, shows) : shows === undefined ? WHOLE : WITH_DISPLAY),
+		[compact, open, seen, shows],
+	);
 	const drag = useRef<Drag>(undefined);
 	const partAt = (target: EventTarget): Part | undefined => {
 		const piece = target instanceof Element ? target.closest("[data-piece]")?.getAttribute("data-piece") : undefined;
@@ -547,7 +578,7 @@ function Scene({ compact, gone, load, open, yaw, over, onYaw, onOver, onPress }:
 			{painted.map((piece) => (
 				<Piece key={piece.id} painted={piece} />
 			))}
-			{PARTS.map((part) => (
+			{PARTS.filter((part) => part !== "display" || shows !== undefined).map((part) => (
 				<path
 					className={styles.lead}
 					d={lead(seen.project(points[part]), LEADS[part])}
@@ -577,13 +608,14 @@ const Piece = memo(function Piece({ painted: { part, shapes } }: { readonly pain
 	);
 });
 
-const PARTS: readonly Part[] = ["camera", "hat", "cooler", "microphone", "pi", "supply"];
+const PARTS: readonly Part[] = ["camera", "hat", "cooler", "microphone", "pi", "supply", "display"];
 
-/** Where the labels stand (`workbench.module.css`): their line's end, and whether it leaves them to the right. */
+/** Where the labels stand (`workbench.module.css`): their line's end, and which way it comes: from a part at the left (`bend` under 0), the right, or above. */
 const LEADS: Readonly<Record<Part, { readonly to: Flat; readonly bend: number }>> = {
 	camera: { to: [96, 150], bend: 0 },
 	cooler: { to: [598, 186], bend: -22 },
 	supply: { to: [60, 336], bend: 0 },
+	display: { to: [100, -19], bend: 22 },
 	hat: { to: [574, 96], bend: -34 },
 	microphone: { to: [598, 276], bend: -22 },
 	pi: { to: [598, 340], bend: -22 },
@@ -598,7 +630,8 @@ function lead([x, y]: Flat, { to, bend }: { readonly to: Flat; readonly bend: nu
 		const down = Math.max(y + 8, to[1] - 24);
 		return `${via}M${x} ${y + 3}V${down}Q${x} ${to[1] - 12} ${(x + to[0]) / 2} ${to[1] - 8}Q${to[0]} ${to[1] - 4} ${to[0]} ${to[1]}`;
 	}
-	return `${via}M${x + 3} ${y}H${to[0] + bend - 10}Q${to[0] + bend} ${y} ${to[0] + bend + 6} ${y + (to[1] - y) * 0.25}L${to[0] - 8} ${to[1] - (to[1] - y) * 0.15}Q${to[0] - 4} ${to[1]} ${to[0]} ${to[1]}`;
+	const on = bend < 0 ? 1 : -1;
+	return `${via}M${x + 3 * on} ${y}H${to[0] + bend - 10 * on}Q${to[0] + bend} ${y} ${to[0] + bend + 6 * on} ${y + (to[1] - y) * 0.25}L${to[0] - 8 * on} ${to[1] - (to[1] - y) * 0.15}Q${to[0] - 4 * on} ${to[1]} ${to[0]} ${to[1]}`;
 }
 
 /** The floor it stands over, fading out: a grid every 20 mm, two lines of it the axes. */

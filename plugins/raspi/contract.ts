@@ -106,6 +106,8 @@ export const Snapshot = obj({
 	network: orNull(obj({ name: str(), down: orNull(num()), up: orNull(num()), signal: orNull(num()) })),
 	/** The USB microphones, and whether something is recording from each now; `null` where the kernel has no sound. */
 	microphones: orNull(arr(obj({ name: str(), live: bool() }))),
+	/** The connected screens by their connector (`DSI-1` on a ribbon cable, `HDMI-A-1`), whether they show a picture and can be touched; `null` where the kernel lists none. */
+	displays: orNull(arr(obj({ name: str(), size: orNull(str()), on: bool(), touch: bool() }))),
 	/** The programs using a camera now. */
 	cameraUsers: arr(str()),
 	/** The starter's camera program (`pi5-camera`): its unit's state and its options; `null` when it isn't installed. */

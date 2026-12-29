@@ -18,10 +18,11 @@ it("paints what is behind first, from wherever one looks", () => {
 
 it("paints every solid once, taken apart or not", () => {
 	for (const open of [0, 0.5, 1])
-		for (const yaw of [-0.65, 0, 0.95]) {
-			const solids = scene(open);
-			assert.equal(new Set(ordered(solids, seen(yaw))).size, solids.length);
-		}
+		for (const yaw of [-0.65, 0, 0.95])
+			for (const shows of [undefined, "on", "off"] as const) {
+				const solids = scene(open, undefined, shows);
+				assert.equal(new Set(ordered(solids, seen(yaw))).size, solids.length);
+			}
 });
 
 it("lifts the HAT off and moves the camera away", () => {

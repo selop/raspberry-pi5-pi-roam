@@ -2,6 +2,7 @@
 Description=Face of the voice assistant (raspberry-pi5-pi-roam)
 
 [Service]
+WorkingDirectory=%h
 EnvironmentFile=%h/pi5-face/face.env
 Environment=GDK_BACKEND=wayland WAYLAND_DISPLAY=wayland-0
 # The user's services start before the desktop does.

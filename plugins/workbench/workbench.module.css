@@ -50,7 +50,8 @@
 		[data-piece="camera"],
 		[data-piece="cooler"],
 		[data-piece="supply"],
-		[data-piece="microphone"]
+		[data-piece="microphone"],
+		[data-piece="display"]
 	) {
 	cursor: pointer;
 }
@@ -61,7 +62,8 @@
 .scene[data-over="camera"] [data-piece="camera"],
 .scene[data-over="cooler"] [data-piece="cooler"],
 .scene[data-over="supply"] [data-piece="supply"],
-.scene[data-over="microphone"] [data-piece="microphone"] {
+.scene[data-over="microphone"] [data-piece="microphone"],
+.scene[data-over="display"] [data-piece="display"] {
 	translate: 0 -5px;
 }
 
@@ -70,7 +72,8 @@
 .scene[data-over="camera"] [data-piece="camera"] > path:not([stroke="none"], [fill="none"]),
 .scene[data-over="cooler"] [data-piece="cooler"] > path:not([stroke="none"], [fill="none"]),
 .scene[data-over="supply"] [data-piece="supply"] > path:not([stroke="none"], [fill="none"]),
-.scene[data-over="microphone"] [data-piece="microphone"] > path:not([stroke="none"], [fill="none"]) {
+.scene[data-over="microphone"] [data-piece="microphone"] > path:not([stroke="none"], [fill="none"]),
+.scene[data-over="display"] [data-piece="display"] > path:not([stroke="none"], [fill="none"]) {
 	stroke: var(--accent);
 	stroke-width: 0.9;
 }
@@ -122,6 +125,15 @@
 	pointer-events: none;
 }
 
+/* With a display behind the hardware the picture is taller (`WITH_DISPLAY`, frame.ts): the labels keep to its lower 400. */
+.bench[data-display] {
+	max-inline-size: clamp(20rem, (100cqb - 19rem) * 1.645, 52rem);
+}
+
+.bench[data-display] .labels {
+	inset-block-start: calc(62 / 462 * 100%);
+}
+
 /* Where each label's line ends (`LEADS`), in the picture's 760 by 400. */
 .label {
 	position: absolute;
@@ -131,6 +143,12 @@
 .label[data-workbench-part="camera"] {
 	inset-block-start: 37.5%;
 	left: 0;
+}
+
+.label[data-workbench-part="display"] {
+	inset-block-start: -4.75%;
+	left: 0;
+	translate: 0 -50%;
 }
 
 .label[data-workbench-part="supply"] {
@@ -343,10 +361,77 @@
 	color: var(--semantic-color-text-warning);
 }
 
+/* On the floor before the hardware, between the supply and the board's front corner. */
 .toggle {
 	position: absolute;
 	inset-block-end: 0;
-	right: 0;
+	left: 34%;
+	display: inline-flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-control-gap-medium);
+	block-size: 2rem;
+	padding-inline: var(--semantic-dimension-space-padding-medium) var(--semantic-dimension-space-padding-large);
+	border: var(--semantic-dimension-border-width-default) solid
+		color-mix(in oklab, var(--accent) 55%, var(--semantic-color-border-secondary));
+	border-radius: var(--semantic-dimension-radius-full);
+	background: var(--semantic-color-background-canvas);
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-secondary);
+	font-weight: var(--semantic-font-weight-ui-emphasis);
+	white-space: nowrap;
+	translate: -50% 0;
+	cursor: pointer;
+	transition:
+		border-color var(--semantic-transition-feedback),
+		background-color var(--semantic-transition-feedback);
+}
+
+.toggle:hover {
+	border-color: var(--accent);
+	background: color-mix(in oklab, var(--accent) 12%, var(--semantic-color-background-canvas));
+}
+
+.toggle:active {
+	background: color-mix(in oklab, var(--accent) 20%, var(--semantic-color-background-canvas));
+}
+
+.toggle:focus-visible {
+	outline: var(--semantic-dimension-border-width-focus-halo) solid var(--semantic-color-focus-halo);
+	outline-offset: 0;
+}
+
+.stack {
+	flex: none;
+	inline-size: 1.25rem;
+	block-size: 1.25rem;
+	overflow: visible;
+}
+
+.stack path {
+	fill: oklch(47% 0.1 156);
+	stroke: var(--semantic-color-background-canvas);
+	stroke-width: 1;
+	stroke-linejoin: round;
+	transition: translate var(--semantic-transition-movement-disclosure);
+}
+
+.stack g:nth-child(2) path {
+	fill: oklch(74% 0.006 250);
+}
+
+.stack g:nth-child(3) path {
+	fill: var(--accent);
+}
+
+/* Under the pointer the plates begin what a press does. */
+.toggle:not([data-apart]):hover .stack g:nth-child(1) path,
+.toggle[data-apart]:hover .stack g:nth-child(3) path {
+	translate: 0 1.5px;
+}
+
+.toggle:not([data-apart]):hover .stack g:nth-child(3) path,
+.toggle[data-apart]:hover .stack g:nth-child(1) path {
+	translate: 0 -1.5px;
 }
 
 .facts > :not(:first-child)::before {
@@ -417,6 +502,11 @@
 	inset-block: 0 auto;
 	left: auto;
 	right: 0;
+	justify-content: center;
+	inline-size: 2.25rem;
+	block-size: 2.25rem;
+	padding: 0;
+	translate: none;
 }
 
 /* A phone on its side: the labels alone, or the message field would be out of sight. */
@@ -447,7 +537,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.scene [data-piece] {
+	.scene [data-piece],
+	.stack path {
 		transition: none;
 	}
 }

@@ -127,6 +127,28 @@ microphones() {
     echo "microphone $live $(sed -n "s/^ *\${card##*card} \\[.*\\]: [^ ]* - //p" /proc/asound/cards)"
   done
 }
+# The screens that are connected, whether they show a picture, and whether one can touch them: a display on a ribbon cable has its
+# touch panel on I2C, a monitor's comes over USB (INPUT_PROP_DIRECT, bit 1 of its properties).
+displays() {
+  [ -d /sys/class/drm ] || return
+  echo "displays yes"
+  ribbon=plain
+  other=plain
+  for file in /sys/class/input/event*/device/properties; do
+    [ -r "$file" ] && read -r props <"$file" || continue
+    case "$props" in *[2367abef]) ;; *) continue ;; esac
+    case "$(readlink -f "$file")" in */i2c-*) ribbon=touch ;; *) other=touch ;; esac
+  done
+  for screen in /sys/class/drm/card*-*; do
+    [ "$(cat "$screen/status" 2>/dev/null)" = connected ] || continue
+    name=$(basename "$screen" | sed 's/^card[0-9]*-//')
+    lit=off
+    [ "$(cat "$screen/enabled" 2>/dev/null)" = enabled ] && [ "$(cat "$screen/dpms" 2>/dev/null)" = On ] && lit=on
+    size=$(head -1 "$screen/modes" 2>/dev/null)
+    case "$name" in DSI-*) touch=$ribbon ;; *) touch=$other ;; esac
+    echo "display $name \${size:--} $lit $touch"
+  done
+}
 ${HOLDERS}
 # The starter's camera program, if it is installed, and the services that made room for it.
 program() {
@@ -166,6 +188,7 @@ while :; do
   chip
   network
   microphones
+  displays
   program
   holders | sed 's/^/holder /'
   cameras

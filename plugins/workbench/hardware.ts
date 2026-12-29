@@ -1,6 +1,7 @@
 // The parts, in millimetres after Raspberry Pi's mechanical drawings, simplified to what one recognises: the Raspberry
 // Pi 5 (its lower left corner at 0, 0, its ports at the front and the right), an AI HAT+ 2 over it, a Camera Module 3
-// beside them, the ribbon cables between, an Active Cooler under the HAT, the power supply, and a USB microphone. `scene(open)` puts them together (0) or takes them apart (1).
+// beside them, the ribbon cables between, an Active Cooler under the HAT, the power supply, a USB microphone, and a touch
+// display on a ribbon cable behind them where there is one. `scene(open)` puts them together (0) or takes them apart (1).
 import type { Model } from "./chip.ts";
 import {
 	type Color,
@@ -16,9 +17,9 @@ import {
 	type Vec,
 } from "./solids.ts";
 
-export type Part = "pi" | "hat" | "camera" | "cooler" | "supply" | "microphone";
+export type Part = "pi" | "hat" | "camera" | "cooler" | "supply" | "microphone" | "display";
 /** The parts one can press, and what only holds them together. */
-export type Piece = Part | "hat-cable" | "camera-cable" | "supply-cable" | "screw";
+export type Piece = Part | "hat-cable" | "camera-cable" | "supply-cable" | "display-cable" | "screw";
 
 const BOARD: Color = [0.47, 0.1, 156];
 const HAT_BOARD: Color = [0.4, 0.085, 160];
@@ -492,6 +493,66 @@ function microphone(): Solid<Part>[] {
 	];
 }
 
+/** The display's own measures: a small one of 800 by 480 (4.3 inches), so that it doesn't dwarf the board. */
+const PANEL = { width: 106, height: 66, deep: 6, foot: 4 } as const;
+/** What the display does: shows a picture, or is dark. */
+export type Shows = "on" | "off";
+
+/** The display, upright, its screen to the front; its lower left corner at 0, 0. */
+function display(shows: Shows): Solid<Part>[] {
+	const { width, height, deep, foot } = PANEL;
+	const front: Vec = [0, -1, 0];
+	const area = (outline: readonly Flat[], color: Color): Mark => ({
+		kind: "area",
+		side: front,
+		points: outline.map(([x, z]): Vec => [x, 0, z + foot]),
+		color,
+	});
+	const [left, low, wide, tall] = [5.5, 7, 95, 54];
+	// A desktop: its bar with the menu and the clock, the sun over hills, a window.
+	const picture: Mark[] = [
+		area(rect(left, low, wide, tall), [0.42, 0.075, 250]),
+		area(round(left + 25, low + 31, 7.5), AMBER),
+		area(
+			[
+				[left, low],
+				[left + wide, low],
+				[left + wide, low + 12],
+				[left + 62, low + 20],
+				[left + 34, low + 9],
+				[left, low + 16],
+			],
+			[0.35, 0.07, 255],
+		),
+		area(rect(left, low + tall - 5, wide, 5), WHITE),
+		area(round(left + 3.4, low + tall - 2.5, 1.5, 12), BERRY),
+		area(rect(left + 7, low + tall - 3.4, 9, 1.8), STEEL),
+		area(rect(left + wide - 11, low + tall - 3.4, 8.5, 1.8), STEEL),
+		area(rect(left + 53, low + 14, 35, 27), DARK),
+		area(rect(left + 53, low + 38, 35, 3), WHITE),
+		...[17, 26, 12, 21].map((long, line) =>
+			area(rect(left + 56, low + 33 - line * 4.6, long, 1.7), line === 2 ? AMBER : [0.8, 0.16, 150]),
+		),
+	];
+	const dark: Mark[] = [
+		area(rect(left, low, wide, tall), DARK),
+		area(
+			[
+				[left + 58, low],
+				[left + 74, low],
+				[left + wide, low + 34],
+				[left + wide, low + tall],
+			],
+			[0.25, 0.01, 250],
+		),
+	];
+	return [
+		...[16, width - 28].map((at) => prism<Part>("display", STEEL, "y", rect(at, 0, 12, foot), -8, deep + 8)),
+		prism("display", CHIP, "y", rounded(0, foot, width, height, 3.5), 0, deep, shows === "on" ? picture : dark),
+	];
+}
+
+const DISPLAY = { on: display("on"), off: display("off") } as const;
 const MICROPHONE = microphone();
 const PI = raspberryPi();
 const COOLER = cooler();
@@ -509,6 +570,7 @@ export function offsets(open: number): Readonly<Record<Part, Vec>> {
 		cooler: [0, 0, between(0, 11, open)],
 		supply: [0, 0, 0],
 		microphone: [between(0, 8, open), 0, 0],
+		display: [-60, between(70, 86, open), -14],
 		camera: [between(-22, -50, open), between(0, 2, open), between(15, 34, open)],
 	};
 }
@@ -543,12 +605,49 @@ function ribbon(
 	});
 }
 
+/** The display's flat cable, along the floor and between the boards: from under the display at `at` to the free ribbon socket. */
+function displayCable(at: Vec): Solid<Piece>[] {
+	const [x, bend] = [at[0] + 34, 11];
+	const way: readonly Vec[] = [
+		[x, at[1] + 4, -13],
+		[x, at[1] - 10, -13],
+		[x, 40, -13],
+		// Round the corner, flat on the floor, then up over the board's edge.
+		...[0, 1, 2, 3, 4].map((step): Vec => {
+			const angle = (step * Math.PI) / 8;
+			return [x + bend * (1 - Math.cos(angle)), 11.2 + bend * (1 - Math.sin(angle)), -13];
+		}),
+		[-10, 11.2, -9],
+		[-5, 11.2, 0],
+		[0, 11.2, 5.4],
+		[10, 11.2, 6.2],
+		[30, 11.2, 6.4],
+		[46, 11.2, 7.4],
+		[52, 11.2, 7.2],
+		[53.9, 11.2, 4.4],
+	];
+	// Across it at each bend, so that its pieces meet.
+	const edges = way.map((point, step): readonly [Vec, Vec] => {
+		const [a, b] = [way[Math.max(0, step - 1)]!, way[Math.min(way.length - 1, step + 1)]!];
+		const length = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+		const [across, along] = [((b[1] - a[1]) / length) * 5.5, ((a[0] - b[0]) / length) * 5.5];
+		return [
+			[point[0] + across, point[1] + along, point[2]],
+			[point[0] - across, point[1] - along, point[2]],
+		];
+	});
+	return edges.slice(1).map(([right, left], step) => {
+		const [before, beside] = edges[step]!;
+		return sheet<Piece>("display-cable", WHITE, [before, beside, left, right]);
+	});
+}
+
 /** What the chip holds: how full its memory is (0 to 1, `null` unknown), its models, and how far their plates are up. */
 export type Load = { readonly full: number | null; readonly models: readonly Model[]; readonly rise: number };
 const UNKNOWN: Load = { full: null, models: [], rise: 0 };
 
-/** Everything, together at 0 and apart at 1. */
-export function scene(open: number, { full, models, rise }: Load = UNKNOWN): Solid<Piece>[] {
+/** Everything, together at 0 and apart at 1; a display only where one `shows` something or is dark. */
+export function scene(open: number, { full, models, rise }: Load = UNKNOWN, shows?: Shows): Solid<Piece>[] {
 	const at = offsets(open);
 	const up = at.hat[2];
 	const posts = HOLES.flatMap(([x, y]) => {
@@ -562,6 +661,9 @@ export function scene(open: number, { full, models, rise }: Load = UNKNOWN): Sol
 	});
 	const [cx, cy, cz] = at.camera;
 	return [
+		...(shows === undefined
+			? []
+			: [...DISPLAY[shows].map((solid) => moved(solid, at.display)), ...displayCable(at.display)]),
 		...PI,
 		...COOLER.map((solid) => moved(solid, at.cooler)),
 		...supply(9 * open),
@@ -596,6 +698,7 @@ export function anchors(open: number): Readonly<Record<Part, Vec>> {
 		hat: [40.6, 28, at.hat[2] + 3.9],
 		cooler: [57.5, 29, at.cooler[2] + 9],
 		supply: [BRICK.x + 7, BRICK.y, BRICK.z + 7],
+		display: [at.display[0] + 1, at.display[1], at.display[2] + 58],
 		camera: [at.camera[0] + 1.2, at.camera[1] - 1.5, at.camera[2] + 16],
 	};
 }

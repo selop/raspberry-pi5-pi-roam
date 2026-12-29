@@ -91,7 +91,7 @@ The camera program and an assistant that thinks on the chip can both be installe
 one is to run at the end; turning a use case on later stops the assistant after asking, and turning the last one off brings it back.
 
 With an assistant of the starter's in the plan or there already, and a `display` whose desktop runs, offer its face too:
-`starter/install-face.sh HOST` (`--language de` for German). It fills the screen, shows whether the assistant listens, thinks or speaks, and
+`starter/install-face.sh HOST` (`--language de` for German; `--look FOLDER` first for a character of my own). It fills the screen, shows whether the assistant listens, thinks or speaks, and
 is tapped to talk; it uses no chip. A `starter_face` is there already: keep it.
 
 A service of mine that is stopped now but starts with the Raspberry Pi may want the camera or the chip too: ask me, before the program

@@ -31,6 +31,7 @@ describe("a sample", () => {
 			chip: { load: 8.7, memory: { total: 7395212 * 1024, used: 4632576 * 1024 }, temperature: 47.1 },
 			network: { name: "wlan0", down: 5120, up: 830, signal: -52 },
 			microphones: [{ name: "USB PnP Sound Device", live: true }],
+			displays: [{ name: "DSI-2", size: "800 × 480", on: true, touch: true }],
 			cameraUsers: ["camera.py"],
 			program: { active: "inactive", options: "--task detection", tasks: ["detection"], pretend: false },
 			holders: [{ unit: { name: "my-agent", user: true }, command: "agent.py" }],
@@ -100,6 +101,15 @@ it("tells no microphone from no sound at all", () => {
 	assert.deepEqual([microphones(), microphones("microphones yes")], [null, []]);
 	const quiet = microphones("microphones yes", "microphone quiet Yeti Nano");
 	assert.deepEqual(quiet, [{ name: "Yeti Nano", live: false }]);
+});
+
+it("tells no screen from a system that lists none, and a dark one from one that is on", () => {
+	const displays = (...only: string[]) => parseBlock({ at: 1, lines: only }).snapshot.displays;
+	assert.deepEqual([displays(), displays("displays yes")], [null, []]);
+	assert.deepEqual(displays("displays yes", "display DSI-1 800x480 off touch", "display HDMI-A-1 - on plain"), [
+		{ name: "DSI-1", size: "800 × 480", on: false, touch: true },
+		{ name: "HDMI-A-1", size: null, on: true, touch: false },
+	]);
 });
 
 it("tells no camera from no tool to look with", () => {

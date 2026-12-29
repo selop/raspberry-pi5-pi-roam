@@ -1,6 +1,6 @@
 # Hardware on the start screen
 
-Shows a Raspberry Pi 5, its AI HAT+ 2, Camera Module 3, Active Cooler, power supply and a USB microphone over the message field of a new session, and on a project's own
+Shows a Raspberry Pi 5, its AI HAT+ 2, Camera Module 3, Active Cooler, power supply, a USB microphone and, where there is one, a touch display over the message field of a new session, and on a project's own
 screen, in place of Pi's mark. Each part leads to its plugin.
 
 ![The parts, taken apart, with their cables and labels](demo.webp)
@@ -11,6 +11,7 @@ screen, in place of Pi's mark. Each part leads to its plugin.
 | the Camera Module 3 | [Object detection](../hailo-detection/README.md) |
 | the AI HAT+ 2 | the four use cases that run on the Hailo chip, each with a button that [turns it on or off](../raspi/README.md#turning-use-cases-on-and-off) |
 | the USB microphone | [Speech Pipeline](../speech/README.md); a green dot on its label while a program records from it |
+| the touch display | the monitor; its label shows the resolution, and **Off** while the screen is dark |
 | the Active Cooler | the monitor; its label shows how fast the fan turns, **Idle** while it stands still |
 | the power supply | the monitor; its label shows the voltage that arrives, amber when it is too low, and the current the supply offers (5 A for the 27 W one) |
 
@@ -48,6 +49,9 @@ is monitored, the first two minutes after a start, no `rpicam-hello`), the pictu
 socket when it starts: one plugged in later, or one that isn't on that socket, counts as missing until then. Any fan on it is drawn as the
 Active Cooler. It always draws a Camera
 Module 3 and an AI HAT+ 2, also where yours is another model.
+
+A display on a ribbon cable (DSI) is drawn only where there is one, always as the same small one (4.3 inches, 800 × 480), whatever
+the size of yours. What its screen shows is made up, but for whether it is on. A monitor on HDMI isn't drawn.
 
 ## Change it
 

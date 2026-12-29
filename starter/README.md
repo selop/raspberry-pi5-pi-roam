@@ -107,10 +107,14 @@ It has no wake word: that takes a model trained on yours.
 `face.py` fills a touch display with two eyes and a mouth: awake, listening, thinking, speaking, in trouble, and asleep while the assistant
 is off, loads its models, or a use case has the chip. The mouth moves with the sound.
 
-![The face listening, thinking, speaking and asleep](face.webp)
+![The face, and beside it a red panda of its own maker, each listening, thinking, speaking and asleep](face.webp)
+
+The left one is in this pack. The red panda shows what a look of your own can be: its drawings aren't part of the pack, and neither they nor
+this picture of them are under its licence.
 
 ```sh
 starter/install-face.sh pi@raspberrypi.local                # --language de for German
+starter/install-face.sh pi@raspberrypi.local --look FOLDER  # a character of your own
 starter/install-face.sh pi@raspberrypi.local --pretend      # everything it can show, without an assistant
 starter/install-face.sh pi@raspberrypi.local --remove
 ```
@@ -120,5 +124,7 @@ starter/install-face.sh pi@raspberrypi.local --remove
   `systemctl --user start pi5-face`.
 - It needs Raspberry Pi OS with desktop, signed in by itself, and nothing else: GTK comes with it. It is drawn for 800 × 480 and fits any screen.
 - **Make it yours**: the colours are at the top of `face.py`, `POSES` is how it stands in each state, `draw` the drawing;
-  `face.py --pictures FOLDER` shows them without a screen. A program of your own hears the same records on its own socket,
+  `face.py --pictures FOLDER` shows them without a screen.
+- **Another character**: a folder with a `look.py`, whose class `Look` takes a `seed` and has what `Face` has in `face.py`: `pressed`, `step`
+  (what it does and how loud it is now), `lively` and `paint` (with a Cairo context). Drawings go beside it; the installer copies the folder. A program of your own hears the same records on its own socket,
   `/run/user/<uid>/pi5-face.sock`: one JSON object a datagram, as in [the records](../docs/speech-records.md).

@@ -14,3 +14,4 @@
 - A sample says which HAT is on the Raspberry Pi, and whether a Hailo chip is on its PCIe bus.
 - The Hailo chip says how full its own memory is (Hailo-10H).
 - A HAT+ made to stack with others (the AI HAT+ 2) is found by its name.
+- A sample says which screens are connected, whether they are on, and whether one can touch them.

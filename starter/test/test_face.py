@@ -53,6 +53,15 @@ class Moving(unittest.TestCase):
         self.assertGreater(one.pose.mouth, 0.7)
 
 
+class Looking(unittest.TestCase):
+    def test_takes_another_character_from_a_folder(self):
+        self.assertIsInstance(face.look_of(None), face.Face)
+        with tempfile.TemporaryDirectory() as folder:
+            with open(os.path.join(folder, "look.py"), "w") as file:
+                file.write("class Look:\n    def __init__(self, seed=None):\n        self.seed = seed\n")
+            self.assertEqual(face.look_of(folder, 7).seed, 7)
+
+
 class Reaching(unittest.TestCase):
     def test_hears_the_assistant_and_presses_its_button(self):
         with tempfile.TemporaryDirectory() as folder:

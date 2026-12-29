@@ -44,6 +44,8 @@ const sample = () => {
 			`net wlan0 ${Math.round(42_000 + 30_000 * Math.sin(second))} ${Math.round(18_000 + 9000 * Math.cos(second * 1.4))} -48`,
 			"microphones yes",
 			"microphone live USB PnP Sound Device",
+			"displays yes",
+			"display DSI-2 800x480 on touch",
 			"cameras yes",
 			"camera 0 : imx708 [4608x2592 10-bit RGGB] (made up)",
 			"camerauser /usr/bin/python3 camera.py",

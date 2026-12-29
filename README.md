@@ -1,6 +1,6 @@
 # Raspberry Pi 5 + AI HAT+ 2 + Pi Roam
 
-[![A Raspberry Pi 5, its AI HAT+ 2, camera, microphone, cooler and power supply on Pi Roam's start screen, taken apart, each with a label](plugins/workbench/demo.webp)](plugins/workbench/README.md)
+[![A Raspberry Pi 5, its AI HAT+ 2, camera, microphone, touch display, cooler and power supply on Pi Roam's start screen, taken apart, each with a label](plugins/workbench/demo.webp)](plugins/workbench/README.md)
 
 **On the board:** [Raspberry Pi 5](plugins/raspi/README.md), how it is doing · [AI HAT+ 2](#the-plugins), four use cases on its
 chip · [Camera Module 3](plugins/hailo-detection/README.md), what it sees · [USB microphone](plugins/speech/README.md), what it
@@ -71,7 +71,7 @@ assistant feeds it, and listens when you press **Talk**; so can your own: [the r
 
 ![A question on its way through the five stages, and the same on a time axis](plugins/speech/demo.webp)
 
-**Hardware on the start screen** (`selop.workbench`), the picture at the top: the Raspberry Pi 5, its HAT, camera, microphone, cooler and power
+**Hardware on the start screen** (`selop.workbench`), the picture at the top: the Raspberry Pi 5, its HAT, camera, microphone, touch display, cooler and power
 supply, to turn, take apart and press: each part opens its plugin. The raspberry in the title bar leads there from every page and says how the
 Raspberry Pi is doing. [More](plugins/workbench/README.md).
 

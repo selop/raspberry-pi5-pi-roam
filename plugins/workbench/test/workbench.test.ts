@@ -310,3 +310,35 @@ it("draws what isn't connected as a shadow, and says so", { skip: BROWSER_SKIP }
 	for (const piece of ["hat", "hat-cable", "screw", "camera", "camera-cable", "cooler", "microphone"])
 		assert.notEqual(await opacity(piece), "1");
 });
+
+it("shows a display on a ribbon cable, and that it is off", { skip: BROWSER_SKIP }, async () => {
+	const ssh = await fakeSsh({ over: { display: "DSI-2 800x480 off touch" } });
+	const { page, pi } = await start(true, ssh);
+	const { browser } = page;
+	const label = "[data-workbench-part=display]";
+	await browser.wait(`document.querySelector("[data-display=off] ${label} a")`);
+	assert.equal(
+		await browser.evaluate(`document.querySelector("${label}").innerText.replace(/\\s*\\n\\s*/, "|")`),
+		"Touch display|Off · 800 × 480",
+	);
+	await browser.wait(`document.querySelector("[data-piece=display-cable]")`);
+	// The labels stay where their lines end, though the picture is taller.
+	const { y, height } = await browser.box("[data-workbench-part=hat]");
+	const end = await browser.evaluate<number>(`(() => {
+		const lead = document.querySelector("[data-lead=hat]");
+		return lead.getPointAtLength(lead.getTotalLength()).matrixTransform(lead.getScreenCTM()).y;
+	})()`);
+	assert.ok(Math.abs(y + height / 2 - end) < 2, `${y + height / 2} beside ${end}`);
+	await browser.click(`${label} a`);
+	await browser.wait(`location.pathname.endsWith("/t/${pi}")`);
+});
+
+it("draws no display where there is only a monitor", { skip: BROWSER_SKIP }, async () => {
+	const ssh = await fakeSsh({ over: { display: "HDMI-A-1 1920x1080 on plain" } });
+	const { browser } = (await start(true, ssh)).page;
+	await browser.wait(`document.querySelector("[data-workbench-part=pi]").textContent.includes("51.7 °C")`);
+	assert.equal(
+		await browser.evaluate(`document.querySelector("[data-piece=display], [data-workbench-part=display]")`),
+		null,
+	);
+});

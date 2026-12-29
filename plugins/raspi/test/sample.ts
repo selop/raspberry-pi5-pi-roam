@@ -23,6 +23,8 @@ export const lines = (over: Record<string, string> = {}): string[] =>
 		holder: "user my-agent /usr/bin/python3 /home/pi/agent.py",
 		microphones: "yes",
 		microphone: "live USB PnP Sound Device",
+		displays: "yes",
+		display: "DSI-2 800x480 on touch",
 		camerauser: "/usr/bin/python3 -u /home/pi/camera.py --task pose",
 		volt: "     EXT5V_V volt(24)=5.08421000V",
 		"unit user": "my-app LoadState=loaded\tActiveState=active\tNRestarts=0\tActiveEnterTimestamp=@1797696145\t",
