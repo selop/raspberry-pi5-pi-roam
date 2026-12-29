@@ -99,5 +99,5 @@ seen (`…__camera__read`); ask one of them for the chip (`…__camera__chip`). 
 tell me in a few lines what is on, what is made up (`--pretend`), what isn't working and the one thing to do next, and how
 to undo it: the Plugins page, and `starter/install.sh HOST --remove`.
 
-With `selop.workbench` on, end there: tell me to press **Hardware** in the title bar. It shows my hardware as a picture, and each
+With `selop.workbench` on, end there: tell me to press the raspberry in the title bar. It shows my hardware as a picture, and each
 part opens its plugin. A HAT or a camera I lack is only a grey shadow in it.

@@ -1,18 +1,104 @@
-/* The Raspberry Pi's health beside the title bar's link. */
+/* The way to the hardware in the title bar (way-here.tsx), and where it stands there (bar.tsx). */
+.way {
+	display: flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-control-gap-medium);
+	box-sizing: border-box;
+	block-size: 1.875rem;
+	padding-inline: 0.625rem 0.75rem;
+	border: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
+	border-radius: var(--semantic-dimension-radius-full);
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-secondary);
+	text-decoration: none;
+	white-space: nowrap;
+}
+
+.way > svg {
+	flex: none;
+}
+
+@media (hover: hover) {
+	.way:hover {
+		background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	}
+}
+
+.way:focus-visible {
+	outline: var(--semantic-dimension-border-width-focus-halo) solid var(--semantic-color-focus-halo);
+}
+
+.name {
+	overflow: hidden;
+	max-inline-size: 14rem;
+	font-weight: var(--semantic-font-weight-ui-emphasis);
+	text-overflow: ellipsis;
+}
+
 .health {
+	display: flex;
+	align-items: center;
+	gap: 0.375rem;
+	color: var(--semantic-color-text-secondary);
 	font-variant-numeric: tabular-nums;
+}
+
+.health::before {
+	content: "";
+	inline-size: 0.4375rem;
+	block-size: 0.4375rem;
+	border-radius: 50%;
+	background: var(--semantic-color-border-positive);
 }
 
 .health[data-level="warning"] {
 	color: var(--semantic-color-text-warning);
 }
 
+.health[data-level="warning"]::before {
+	background: var(--semantic-color-border-warning);
+}
+
 .health[data-level="bad"] {
 	color: var(--semantic-color-text-negative);
 }
 
-/* A phone's bar has room for the chip and its temperature; the word stays for who hears the page. */
+.health[data-level="bad"]::before {
+	background: var(--semantic-color-border-negative);
+}
+
+/* In the middle of the room between the bar's two ends. */
+.middle {
+	display: flex;
+	flex: 1 0 auto;
+	align-items: center;
+	justify-content: center;
+}
+
+/* With room to spare, in the middle of the window, whatever stands at the ends. */
+@media (width >= 64rem) {
+	.middle {
+		/* No place given up and down: the bar's own row centres it there. */
+		position: fixed;
+		left: 50%;
+		translate: -50% 0;
+	}
+}
+
+/* A title of the page's (the sidebar is closed) has the middle: beside the account then. */
+[data-title-bar-slot="title"]:has([data-title-bar-title]) + .middle {
+	position: static;
+	flex: none;
+	translate: none;
+}
+
+/* A phone's bar has room for the raspberry and its temperature; the name stays for who hears the page. */
 @media (width < 48rem) {
+	.way {
+		block-size: 2.75rem;
+		border-color: transparent;
+	}
+
 	.name:has(~ .health) {
 		position: absolute;
 		inline-size: 1px;

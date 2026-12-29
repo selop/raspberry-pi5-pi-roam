@@ -32,9 +32,11 @@ Drag the picture sideways to turn it. **Put together** and **Take apart** are re
 the labels: they are links and buttons. On a phone they stand in a row under the
 picture, which is cut close to the hardware; it makes room while you type, and on a phone held sideways only the labels stay.
 
-**Hardware** in the window's title bar leads here from every page: to the project your newest monitored Raspberry Pi is in (a
-camera's, without one), or to the start screen when it is in none. It says how that Raspberry Pi is doing: its temperature, amber from 5° under the
-alarm temperature and red from there on, or in words that it is unreachable, throttled or short of power.
+The raspberry in the window's title bar, with your Raspberry Pi's model, leads here from every page: to the project your newest
+monitored Raspberry Pi is in (a camera's, without one), or to the start screen when it is in none. It says how that Raspberry Pi is
+doing: its temperature with a green dot, amber from 5° under the alarm temperature and red from there on, or in words that it is
+unreachable, throttled or short of power. It stands in the middle of the window; beside your name where the bar shows a page's title
+(the sidebar is closed), and in a browser, where a session's tabs share the row. A phone shows the raspberry and the temperature.
 
 ## What is connected
 
@@ -48,7 +50,12 @@ Module 3 and an AI HAT+ 2, also where yours is another model.
 
 ## Change it
 
+`bar.tsx` puts the way into the middle of Pi's own title bar, a replacement of its `TitleBarView`: another plugin replacing that too
+may win, and the way is then an ordinary item of the bar.
+
 `hardware.ts` has the parts in millimetres, `solids.ts` draws them (no 3D library), `targets.ts` says where each part leads, and
 `chip.ts` tells language models from the others by their names. The
 scene comes in through the composer's `below` slot and moves to the top of the start block, found by its
 `data-coding-start-composer`: should an update of Pi rename that, it shows under the message field instead.
+
+Raspberry Pi is a trademark of Raspberry Pi Ltd; this plugin is not made or endorsed by them.

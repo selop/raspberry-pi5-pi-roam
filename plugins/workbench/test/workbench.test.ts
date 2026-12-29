@@ -132,12 +132,16 @@ it("leads from any page to the project the hardware is in", { skip: BROWSER_SKIP
 			ctx,
 		);
 		const things = await ctx.get(Things, {});
-		await makeThing(things, PiKind, { workspace, name: "Raspberry Pi 5", input: { host: "pi@pi5.local" }, by }, ctx);
+		await makeThing(things, PiKind, { workspace, name: "Blinky", input: { host: "pi@pi5.local" }, by }, ctx);
 		return workspace;
 	}, context);
 	await page.open("/?app=pi.home.app");
 	await browser.wait(`document.querySelector("${WAY}")?.href.includes("${project}")`);
 	await browser.wait(`document.querySelector("${WAY} [data-level=good]")?.textContent === "52 °C"`);
+	// By its model, whatever the monitor is called, in the middle of the window.
+	assert.match(await browser.evaluate<string>(`document.querySelector("${WAY}").textContent`), /^Raspberry Pi 5/);
+	const { x, width } = await browser.box(WAY);
+	assert.ok(Math.abs(x + width / 2 - DESKTOP.width / 2) < 1, "centred");
 	await browser.click(WAY);
 	await browser.wait(`document.querySelector("[data-coding-project='${project}'] [data-workbench] [data-piece=pi]")`);
 	await browser.wait(`document.querySelector("[data-workbench-part=pi]").textContent.includes("51.7 °C")`);
