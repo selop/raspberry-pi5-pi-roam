@@ -14,6 +14,9 @@ Gives Pi's pages the look of a Raspberry Pi 5, in light and dark.
 
 - **A pulse for work**: while an agent works, a light runs along a short gold trace into a via, which lights up as it
   arrives; at rest the same trace is grey and still.
+- **Status LEDs**: each session in the sidebar shows its state as a small LED: green and flickering while it works, amber while
+  it waits for your answer to a question or request (what your Inbox counts), red when it failed, blue when there is an answer
+  you haven't read. An idle one shows its time.
 
 Where motion is unwanted all of it stands still, its states still told apart, and with forced colours too.
 
@@ -22,7 +25,8 @@ back. It stores nothing and adds no tools.
 
 ## Change it
 
-`board.css` has the colours and corners at its top, `traces.ts` draws the sidebar's picture, and `pulse.css` the working sign. `npm run look -- /tmp/look`
+`board.css` has the colours and corners at its top, `traces.ts` draws the sidebar's picture, and `pulse.css` and `leds.css`
+hold the two above. `npm run look -- /tmp/look`
 takes pictures of the main screens in both themes, on a desktop and a phone; `npm run look -- /tmp/look off` without the plugin,
 to compare. Pi's own parts are found by their `data-` attributes: where an update of Pi renames one, that part looks as Pi
 draws it until the selector follows.
