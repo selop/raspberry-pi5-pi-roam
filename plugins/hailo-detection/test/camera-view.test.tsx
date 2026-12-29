@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { afterEach, it } from "node:test";
 import { type ComponentPage, componentPage } from "@earendil-works/pi-roam/v1/testing/component";
-import { within } from "@testing-library/dom";
+import { waitFor, within } from "@testing-library/dom";
 import { PiKind } from "../../raspi/contract.ts";
 import { type Fake, fakeSsh, ranOn, removeFake } from "../../raspi/test/fake-ssh.node.ts";
 import { journalLine } from "../../raspi/test/sample.ts";
@@ -80,7 +80,11 @@ it("is turned on with a button, which names who has to stop for it", async () =>
 	const page = await cameraPage({ answers: { SEES: "", "0x1e60": CHIP } });
 	await page.screen.findByText("Off: my-agent uses the chip");
 	(await page.screen.findByRole("button", { name: "Activate" })).click();
-	await page.screen.findByText("Stop my-agent?");
+	const dialog = await page.screen.findByRole("dialog", { name: "Stop my-agent?" });
+	await waitFor(() => {
+		const { left, right, top, bottom } = dialog.getBoundingClientRect();
+		assert.ok(Math.abs(left + right - innerWidth) < 4 && Math.abs(top + bottom - innerHeight) < 4, "in the middle");
+	});
 	assert.ok(!(await ranOn(folder)).includes("agreed="), "nothing happens before the answer");
 	page.screen.getByRole("button", { name: "Stop and activate" }).click();
 	while (!(await ranOn(folder)).includes("--task detection")) await new Promise((done) => setTimeout(done, 50));

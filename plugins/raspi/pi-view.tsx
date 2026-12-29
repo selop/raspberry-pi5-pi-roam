@@ -18,12 +18,13 @@ import { Bar, Line, Strip } from "./graphs.tsx";
 import { CameraIcon, DiskIcon, FanIcon, RamIcon, SpeedIcon, ThermostatIcon } from "./icons.tsx";
 import { messages } from "./messages.ts";
 import styles from "./pi-view.module.css";
+import { UseCases } from "./use-cases.tsx";
 
 export const PI_READ = ["settings", "now", "history", "alarms"] as const;
 
 type Held = ThingViewProps<typeof PiKind, typeof PI_READ>["held"];
 
-export function PiScreen({ held }: ThingViewProps<typeof PiKind, typeof PI_READ>) {
+export function PiScreen({ held, thing, workspace }: ThingViewProps<typeof PiKind, typeof PI_READ>) {
 	const { t, locale } = useMessages(messages);
 	const { now, alarms, settings } = held.data;
 	const { snapshot } = now;
@@ -50,6 +51,15 @@ export function PiScreen({ held }: ThingViewProps<typeof PiKind, typeof PI_READ>
 				<div className={styles.sample} data-stale={now.status === "online" ? undefined : ""}>
 					<Numbers history={held.data.history} hot={settings?.hot} snapshot={snapshot} />
 					{cameraGone ? <p className={styles.bad}>{t("cameraGone")}</p> : null}
+					{snapshot.program !== null ? (
+						<Section title={t("useCases")}>
+							<UseCases pi={thing} workspace={workspace} />
+						</Section>
+					) : snapshot.hailo ? (
+						<Section title={t("useCases")}>
+							<p className={styles.quiet}>{t("noProgram")}</p>
+						</Section>
+					) : null}
 					<Services held={held} services={snapshot.services} />
 					<Section title={t("processes")}>
 						<ul className={styles.list}>

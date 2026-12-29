@@ -97,6 +97,14 @@
 	font-variant-numeric: tabular-nums;
 }
 
+.useCase {
+	display: grid;
+	grid-template-columns: minmax(8rem, 12rem) minmax(0, 1fr);
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+	min-block-size: 2.25rem;
+}
+
 .figure {
 	min-inline-size: 3rem;
 }

@@ -39,8 +39,9 @@ its settings change. Settings and the last 50 alarms are stored.
 
 ## Turning use cases on and off
 
-With the starter's camera program installed ([`starter/`](../../starter/README.md)), each use case has **Activate** and **Deactivate**, in
-its own view and in the list behind the HAT on the [start screen](../workbench/README.md). They run at the same time, sharing the chip.
+With the starter's camera program installed ([`starter/`](../../starter/README.md)), each use case has **Activate** and **Deactivate**, on this
+monitor under **Vision use cases**, in its own view and in the list behind the HAT on the [start screen](../workbench/README.md). They run at the same time, sharing the
+chip, and switch one after the other.
 
 Only one program can use the Hailo chip and the camera. If a service of yours does, **Activate** first asks whether to stop it, by name.
 It is noted on the Raspberry Pi (`~/pi5-camera/stood-aside`), and starts again when the last use case is deactivated. Nothing is

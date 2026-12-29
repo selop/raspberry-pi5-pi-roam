@@ -5,6 +5,7 @@ import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { talk } from "./demo-talk.mjs";
 
+const task = process.env.DEMO_TASK ?? "detection";
 const begun = Date.now();
 const say = (text, unit = "pi5-camera") => {
 	const at = Date.now();
@@ -45,6 +46,8 @@ const sample = () => {
 			"cameras yes",
 			"camera 0 : imx708 [4608x2592 10-bit RGGB] (made up)",
 			"camerauser /usr/bin/python3 camera.py",
+			`program active --task ${task === "speech" ? "detection" : task}`,
+			"holder user pi5-camera python3 camera.py",
 			"volt EXT5V_V volt(24)=5.12000000V",
 			unit("pi5-camera", 86_000),
 			unit("assistant", 86_000),
@@ -63,7 +66,6 @@ CHAT.forEach((text, n) => {
 	setTimeout(() => say(text, "assistant"), 900 + n * 2200);
 });
 
-const task = process.env.DEMO_TASK ?? "detection";
 if (task === "speech") setTimeout(() => talk((record) => say(record, "assistant")), 3000);
 
 const program = fileURLToPath(new URL("../starter/camera.py", import.meta.url));
