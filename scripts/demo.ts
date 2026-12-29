@@ -152,7 +152,7 @@ async function things(page: OpenedPage, name: Demo): Promise<{ workspace: Worksp
 	return page.server.host.root(async (ctx) => {
 		const store = await ctx.get(Things, {});
 		const workspace = await store.pi({}, ctx);
-		const services = ["pi5-camera", "assistant"].map((service) => ({ name: service, user: true }));
+		const services = ["pi5-camera", "pi5-assistant"].map((service) => ({ name: service, user: true }));
 		const input = { host: "pi@pi5.local", services, hot: 60 };
 		const { thing: pi } = await makeThing(store, PiKind, { workspace, name: "Raspberry Pi 5", input, by }, ctx);
 		if (name === "raspi") return { workspace, thing: pi };

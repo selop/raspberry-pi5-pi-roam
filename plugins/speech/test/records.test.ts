@@ -33,18 +33,18 @@ describe("a record", () => {
 
 describe("a turn", () => {
 	it("holds what was heard and said, in the order of time whatever the order of arrival", () => {
-		const lines = linesOf(TURNS[0]!, 10_000);
+		const lines = linesOf(TURNS[2]!, 10_000);
 		for (const each of [lines, [...lines].reverse()]) {
 			const [turn, ...others] = turnsOf(withRecords([], read(each)));
 			assert.equal(others.length, 0);
-			assert.equal(turn!.words, "What is the weather like tomorrow?");
-			assert.deepEqual([turn!.by, turn!.engine, turn!.endedBy], ["wake word", "Moonshine", "silence"]);
+			assert.equal(turn!.words, "Why is the sky blue?");
+			assert.deepEqual([turn!.by, turn!.engine, turn!.endedBy], ["button", "Moonshine", "silence"]);
+			assert.equal(turn!.thinker, "Qwen2.5-1.5B");
 			assert.deepEqual(
 				turn!.sentences.map(({ text, filler }) => [text, filler]),
 				[
-					["Let me have a look.", true],
-					["Tomorrow will be sunny and warm.", false],
-					["Take a hat with you!", false],
+					["Good question.", true],
+					["Air scatters blue light the most.", false],
 				],
 			);
 			assert.ok(turn!.end !== null);

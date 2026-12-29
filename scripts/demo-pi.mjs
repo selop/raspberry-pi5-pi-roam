@@ -35,7 +35,6 @@ const sample = () => {
 			`MemAvailable: ${Math.round(4_300_000 - 250_000 * Math.sin(second / 3))} kB`,
 			`temp ${Math.round(54_000 + Math.min(second, 9) * 900 + 300 * Math.sin(second * 2))}`,
 			"throttled throttled=0x0",
-			`program active --pretend --task ${process.env.DEMO_TASK ?? "detection"}`,
 			"disk / 62239682560 18944454656",
 			`fan ${Math.round(2400 + second * 90)}`,
 			"supply 5000",
@@ -46,11 +45,11 @@ const sample = () => {
 			"cameras yes",
 			"camera 0 : imx708 [4608x2592 10-bit RGGB] (made up)",
 			"camerauser /usr/bin/python3 camera.py",
-			`program active --task ${task === "speech" ? "detection" : task}`,
-			"holder user pi5-camera python3 camera.py",
+			`program ${task === "speech" ? "inactive --task detection" : `active --task ${task}`}`,
+			`holder user ${task === "speech" ? "pi5-assistant python3 assistant.py" : "pi5-camera python3 camera.py"}`,
 			"volt EXT5V_V volt(24)=5.12000000V",
 			unit("pi5-camera", 86_000),
-			unit("assistant", 86_000),
+			unit("pi5-assistant", 86_000),
 			`proc 812 ${(95 + 12 * Math.sin(second)).toFixed(1)} camera.py`,
 			`proc 640 ${(22 + 4 * Math.cos(second)).toFixed(1)} assistant`,
 			"proc 433 6.1 pipewire",
@@ -63,10 +62,10 @@ setInterval(sample, 1000);
 
 const CHAT = ["listening", "heard: what is the dog doing?", "answered in 1.4 s", "listening"];
 CHAT.forEach((text, n) => {
-	setTimeout(() => say(text, "assistant"), 900 + n * 2200);
+	setTimeout(() => say(text, "pi5-assistant"), 900 + n * 2200);
 });
 
-if (task === "speech") setTimeout(() => talk((record) => say(record, "assistant")), 3000);
+if (task === "speech") setTimeout(() => talk((record) => say(record, "pi5-assistant")), 3000);
 
 const program = fileURLToPath(new URL("../starter/camera.py", import.meta.url));
 const options = ["-B", program, "--pretend", "--task", task, "--describe-every", "5"];

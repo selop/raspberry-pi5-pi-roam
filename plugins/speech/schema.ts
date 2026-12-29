@@ -1,6 +1,7 @@
 // What a voice assistant says about its turns, as the plugin holds it: text, times and loudness, never sound. Times are
 // the Raspberry Pi's, in epoch ms.
 import { arr, bool, int, nul, num, obj, oneOf, type Schema, type Static, str, union } from "@earendil-works/pi-roam/v1";
+import { PiId } from "../raspi/contract.ts";
 
 /** The most turns a pipeline shows. */
 export const TURNS_MAX = 20;
@@ -54,6 +55,8 @@ export const Turn = obj({
 	words: str(),
 	heard: orNull(num()),
 	engine: orNull(str()),
+	/** Who thinks, by the model's name. */
+	thinker: orNull(str()),
 	/** What it did to find the answer, one thing after the other. */
 	doing: arr(obj({ t: num(), text: str() })),
 	sentences: arr(Sentence),
@@ -66,6 +69,8 @@ export const Turn = obj({
 export type Turn = Static<typeof Turn>;
 
 export const Now = obj({
+	/** The Raspberry Pi it is on. */
+	pi: orNull(PiId),
 	/** The journal was read once (or the Raspberry Pi is away): what follows is what there is. */
 	ready: bool(),
 	/** The Raspberry Pi answers. */

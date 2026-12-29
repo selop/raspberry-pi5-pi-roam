@@ -44,11 +44,12 @@ const notThePi = () =>
 export default defineFacet((host) => {
 	host.serve(Talk, ({ pipeline }, self) => {
 		const on = OnPi.at(self, pipeline);
-		const now = self.writable<Now>({ ready: false, online: false, live: false, turn: null });
+		const now = self.writable<Now>({ pi: null, ready: false, online: false, live: false, turn: null });
 		const past = self.writable<readonly Turn[]>([]);
 		self.onLive(async (ctx) => {
 			const pi = on.value.value;
 			if (pi === null) return;
+			now.set({ ...now.value, pi });
 			const link = await ctx.get(PiLink, { pi });
 			let records: readonly TalksRecord[] = [];
 			let shown = "";

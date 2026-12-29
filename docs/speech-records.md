@@ -13,7 +13,7 @@ Every record has a `kind` and a `t`: when it happened, in epoch milliseconds. It
 | `partial` | speech to text has some words so far | `text`: all of them |
 | `pause` | the recording ended | `by`: what ended it (`silence`); `silence`: for how many milliseconds nobody had spoken by then |
 | `heard` | the words are final | `text`, `engine` |
-| `doing` | it begins something to find the answer | `text`: what, in a few words (`searching the web`) |
+| `doing` | it begins something to find the answer | `text`: what, in a few words (`searching the web`); `engine`: who thinks (`Qwen2.5-1.5B`) |
 | `make` | a sentence goes to text to speech | `text`, `engine` |
 | `voiced` | its first sound is ready | `text` |
 | `made` | all of it is | `text` |
@@ -35,7 +35,7 @@ Every record has a `kind` and a `t`: when it happened, in epoch milliseconds. It
 [TALKS] {"kind":"end","t":1797800004400}
 ```
 
-- `text` and `engine` are optional but in the sentence records, which find their sentence by its `text`. Only `make` and `play` begin one.
+- `text` and `engine` are optional but in `doing`, which needs its `text`, and the sentence records, which find their sentence by its `text`. Only `make` and `play` begin one.
 - `levels`: loudness from 0 to 1, one per `every` milliseconds from `t` on, at most 200. Four records a second look live; more
   only fill the Raspberry Pi's log. Print none while nobody talks.
 - With `silence` the page shows how long someone waited, from their last word to the answer. Without it, it shows no such number.

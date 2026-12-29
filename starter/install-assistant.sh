@@ -89,14 +89,15 @@ REMOTE
 fi
 scp -q "$here/pi5-assistant.service" "$host:.config/systemd/user/pi5-assistant.service"
 echo "ASSISTANT_OPTIONS=$*" | ssh -- "$host" 'cat > ~/pi5-assistant/assistant.env
-  systemctl --user daemon-reload && systemctl --user enable pi5-assistant && systemctl --user restart pi5-assistant'
+  systemctl --user daemon-reload && systemctl --user enable pi5-assistant && systemctl --user stop pi5-assistant && systemctl --user start --no-block pi5-assistant; sleep 1'
 echo "Waiting until it is ready (loading the models takes a while) …"
 ssh -- "$host" 'since=$(systemctl --user show pi5-assistant -p InvocationID --value)
   said() { journalctl --user _SYSTEMD_INVOCATION_ID="$since" -o cat -q --no-pager 2>/dev/null; }
   for _ in $(seq 60); do
     if said | grep -q "^Ready"; then echo "It is ready: press Talk on the Speech Pipeline."; exit 0; fi
-    [ "$(systemctl --user show pi5-assistant -p InvocationID --value)" = "$since" ] &&
-      systemctl --user is-active -q pi5-assistant || break
+    # Another run already, or none: it ended.
+    [ "$(systemctl --user show pi5-assistant -p InvocationID --value)" = "$since" ] || break
+    case $(systemctl --user show pi5-assistant -p SubState --value) in start | running) ;; *) break ;; esac
     sleep 1
   done
   echo "It is not ready. The last it said:" >&2; said | tail -5 | cut -c1-300 >&2; exit 1'

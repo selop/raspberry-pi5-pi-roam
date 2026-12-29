@@ -1,8 +1,9 @@
 // A turn on its way through the voice assistant: the five stages with what each works on, the same on a time axis, and the
 // turns before, any of which can be looked at again.
 import { Button } from "@earendil-works/elanor-react";
-import { ErrorLine, NeurologyIcon, type ThingViewProps, useAction, useMessages } from "@earendil-works/pi-roam/v1/web";
+import { NeurologyIcon, type ThingViewProps, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { type CSSProperties, type ReactNode, useRef, useState } from "react";
+import { Assistant } from "./assistant-view.tsx";
 import { Glide } from "./clock.ts";
 import type { PipelineKind } from "./contract.ts";
 import { Frames, useDraw } from "./frames.tsx";
@@ -24,7 +25,7 @@ const RECENT_MS = 4000;
 
 const ICONS = { mic: MicIcon, stt: HeardIcon, think: NeurologyIcon, tts: VoiceIcon, speaker: SpeakerIcon };
 
-export function PipelineScreen({ held }: Props) {
+export function PipelineScreen({ held, workspace }: Props) {
 	const { t } = useMessages(messages);
 	const { now, past } = held.data;
 	/** The start of the earlier turn someone picked; `null` follows the newest. */
@@ -38,7 +39,7 @@ export function PipelineScreen({ held }: Props) {
 	const turns = newest === null ? past : [newest, ...past.filter(({ start }) => start !== newest.start)];
 	return (
 		<div className={styles.pipeline} data-pipeline={now.live ? "live" : "still"}>
-			{now.online ? <TalkButton held={held} /> : <p className={styles.bad}>{t("offline")}</p>}
+			{now.online ? <Assistant held={held} workspace={workspace} /> : <p className={styles.bad}>{t("offline")}</p>}
 			{turn === null ? (
 				<p className={styles.quiet}>{t("nothing")}</p>
 			) : (
@@ -83,27 +84,6 @@ export function PipelineScreen({ held }: Props) {
 				</section>
 			)}
 			<p className={styles.quiet}>{t("noSound")}</p>
-		</div>
-	);
-}
-
-/** Makes the starter's assistant listen, and stops it while a turn runs; for those who may. */
-function TalkButton({ held }: Pick<Props, "held">) {
-	const { t } = useMessages(messages);
-	const action = useAction(held);
-	const may = held.can.listen;
-	if (may === undefined) return null;
-	const { live } = held.data.now;
-	return (
-		<div className={styles.talk}>
-			<Button
-				hierarchy={live ? "secondary" : "primary"}
-				onClick={() => void action.run((ctx) => may.talk({ on: !live }, ctx))}
-				pending={action.pending}
-			>
-				{t(live ? "stop" : "talk")}
-			</Button>
-			<ErrorLine text={action.error} />
 		</div>
 	);
 }
@@ -168,9 +148,10 @@ function StageCard({ turn, stage, live }: StageProps) {
 }
 
 /** The engine or the device that does a stage's work, where the assistant names it. */
-function byWhat({ engine, sentences, output }: Turn, stage: Stage): string | null {
+function byWhat({ engine, thinker, sentences, output }: Turn, stage: Stage): string | null {
 	if (stage === "speaker") return output;
 	if (stage === "stt") return engine;
+	if (stage === "think") return thinker;
 	return stage === "tts" ? (sentences.findLast((each) => each.engine !== null)?.engine ?? null) : null;
 }
 

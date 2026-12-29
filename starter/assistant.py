@@ -90,6 +90,14 @@ def talks(kind: str, at: float | None = None, **fields) -> None:
     log("[TALKS] " + json.dumps(record, ensure_ascii=False, separators=(",", ":")))
 
 
+def ready() -> None:
+    """Tells systemd that the models are loaded: until then the service is `activating`, and the plugin says so."""
+    path = os.environ.get("NOTIFY_SOCKET")
+    if path:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as systemd, contextlib.suppress(OSError):
+            systemd.sendto(b"READY=1", "\0" + path[1:] if path.startswith("@") else path)
+
+
 def loudness(samples) -> float:
     """0 to 1 for 16-bit samples: from a quiet room (-60 dB) to someone close (-20 dB)."""
     rms = math.sqrt(sum(sample * sample for sample in samples) / max(len(samples), 1))
@@ -275,7 +283,7 @@ class Running(contextlib.AbstractContextManager):
 
 class ChipBrain:
     """A small language model on the Hailo chip. Nothing leaves the Raspberry Pi; no other program can use the chip meanwhile."""
-    doing = "thinking on the Hailo chip"
+    doing = "thinking on Hailo"
 
     def __init__(self, file: str, language: str):
         os.environ.setdefault("HAILORT_LOGGER_PATH", "NONE")   # else it leaves a log file wherever it runs
@@ -292,8 +300,8 @@ class ChipBrain:
             raise NotReady("The Hailo chip can't be used. Another program may hold it, such as the camera program: only one can. "
                            f"HailoRT says: {why}") from None
         self.model = LLM(self.device, file)
-        name = os.path.basename(file).removesuffix(".hef")
-        log(f"[HAILO] loaded {name} (HailoRT {__version__}) in {time.monotonic() - started:.1f} s")
+        self.engine = os.path.basename(file).removesuffix(".hef").removesuffix("-Instruct")
+        log(f"[HAILO] loaded {self.engine} (HailoRT {__version__}) in {time.monotonic() - started:.1f} s")
 
     def words(self, system: str, messages: list[dict]):
         try:
@@ -317,6 +325,7 @@ class ChipBrain:
 class CloudBrain:
     """Claude, over the network. What was said goes there as text, never the sound."""
     doing = "asking Claude"
+    engine = "Claude"
 
     def __init__(self, language: str):
         self.system = SYSTEM[language]
@@ -368,6 +377,16 @@ class Voice:
 class Speaker:
     def __init__(self, name: str):
         self.name = name
+
+    def tell(self) -> None:
+        """Says where the sound goes, by its name, where PipeWire knows."""
+        if self.name != "default":
+            talks("output", name=self.name)
+            return
+        with contextlib.suppress(OSError, subprocess.TimeoutExpired):
+            said = subprocess.run(["wpctl", "inspect", "@DEFAULT_AUDIO_SINK@"], capture_output=True, text=True, timeout=3).stdout
+            if name := re.search(r'node\.description = "(.+)"', said):
+                talks("output", name=name[1])
 
     def play(self, sound: bytes, rate: int, stop: threading.Event, quiet: bool = False) -> bool:
         """Until it has sounded; `False` when it was stopped. `quiet` for a sound that is no part of the answer."""
@@ -444,6 +463,9 @@ class Pretend:
         count = round(RATE * 0.06 * len(sentence))
         return array.array("h", (round(6000 * abs(math.sin(n / RATE * 11)) * math.sin(n * 0.2)) for n in range(count))).tobytes(), RATE
 
+    def tell(self) -> None:
+        talks("output", name="made up")
+
     def play(self, sound: bytes, rate: int, stop: threading.Event, quiet: bool = False) -> bool:
         samples, levels = array.array("h", sound), Levels("speaker", LEVEL)
         step = round(rate * LEVEL)
@@ -513,7 +535,8 @@ class Assistant:
     def reply(self, heard: str, stop: threading.Event) -> None:
         if time.monotonic() - self.last > FORGET:
             self.said = []
-        talks("doing", text=self.brain.doing)
+        talks("doing", text=self.brain.doing, engine=self.brain.engine)
+        threading.Thread(target=self.speaker.tell, daemon=True).start()
         clips: queue.Queue = queue.Queue()
         over = threading.Event()    # nobody plays them any more
 
@@ -645,6 +668,7 @@ def main() -> int:
         return 0
     buttons = Buttons(talk, stop)
     log("Ready: press Talk.")
+    ready()
     try:
         while not leave.is_set():
             talk.wait()

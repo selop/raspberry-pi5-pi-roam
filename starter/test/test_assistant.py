@@ -49,6 +49,9 @@ class Fake:
     def make(self, sentence):
         return bytes(200), 16000
 
+    def tell(self):
+        pass
+
     def play(self, sound, rate, stop, quiet=False):
         if not quiet:
             self.played.append(len(sound))

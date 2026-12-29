@@ -21,7 +21,7 @@ type Json = Record<string, unknown>;
 type Levels = { readonly every: number; readonly levels: readonly number[] };
 export type TalksRecord = { readonly t: number; readonly cursor: string } & (
 	| { readonly kind: "start"; readonly by: string | null }
-	| { readonly kind: "doing"; readonly text: string }
+	| { readonly kind: "doing"; readonly text: string; readonly engine: string | null }
 	| { readonly kind: "failed"; readonly stage: Stage; readonly text: string }
 	| ({ readonly kind: "mic" | "speaker" } & Levels)
 	| { readonly kind: "pause"; readonly by: string | null; readonly silence: number | null }
@@ -66,7 +66,7 @@ export function recordOf({
 			return { ...at, kind, by: nameOf(by), silence: isNumber(silence) && silence >= 0 ? silence : null };
 		case "doing": {
 			const what = nameOf(words);
-			return what === null ? undefined : { ...at, kind, text: what };
+			return what === null ? undefined : { ...at, kind, text: what, engine: nameOf(engine) };
 		}
 		case "failed": {
 			const where = STAGES.find((each) => each === stage);
@@ -136,6 +136,7 @@ const opened = (start: number, by: string | null): Turn => ({
 	words: "",
 	heard: null,
 	engine: null,
+	thinker: null,
 	doing: [],
 	sentences: [],
 	speaker: null,
@@ -188,6 +189,7 @@ export function turnsOf(records: readonly TalksRecord[]): Turn[] {
 				turn.words = record.text;
 				break;
 			case "doing":
+				turn.thinker = record.engine ?? turn.thinker;
 				if (turn.doing.length < NOTES_MAX) turn.doing.push({ t, text: record.text });
 				break;
 			case "failed":

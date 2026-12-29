@@ -9,6 +9,21 @@ export const messages = speechPlugin.messages({
 		tickTalk: "Make it listen",
 		talk: "Talk",
 		stop: "Stop",
+		start: "Start the assistant",
+		starting: "Starting…",
+		loadingModels: "The assistant loads its models. This takes about 10 seconds.",
+		cameraHas: "The assistant is off: the camera program uses the Hailo chip.",
+		otherHas: (names: string) => `The assistant is off: ${names} uses the Hailo chip.`,
+		off: "The assistant is off.",
+		broken: "The assistant stopped with an error. Its log on the monitor says why.",
+		unwatched: "The assistant runs, but its turns can't show here until the monitor watches it.",
+		watch: "Watch it",
+		noAssistant:
+			"To talk from here, install the starter's assistant (starter/install-assistant.sh) and add its service pi5-assistant to the monitor.",
+		stopCamera: "Stop the camera views?",
+		stopCameraText:
+			"Only one program can use the Hailo chip. The camera views stop, and the assistant starts. Activate a view to have them back.",
+		stopCameraAct: "Stop them and start",
 		notListening:
 			"No assistant takes this button: the starter's isn't running, is still loading, or another program answers here.",
 		loading: "Reading…",
@@ -56,6 +71,21 @@ export const messages = speechPlugin.messages({
 		tickTalk: "Zuhören lassen",
 		talk: "Sprechen",
 		stop: "Stopp",
+		start: "Assistenten starten",
+		starting: "Startet…",
+		loadingModels: "Der Assistent lädt seine Modelle. Das dauert etwa 10 Sekunden.",
+		cameraHas: "Der Assistent ist aus: Das Kameraprogramm benutzt den Hailo-Chip.",
+		otherHas: (names: string) => `Der Assistent ist aus: ${names} benutzt den Hailo-Chip.`,
+		off: "Der Assistent ist aus.",
+		broken: "Der Assistent hat mit einem Fehler aufgehört. Sein Log beim Monitor sagt, warum.",
+		unwatched: "Der Assistent läuft, aber seine Runden erscheinen hier erst, wenn der Monitor ihn beobachtet.",
+		watch: "Beobachten",
+		noAssistant:
+			"Um von hier aus zu sprechen, installiere den Assistenten aus starter/ (starter/install-assistant.sh) und füge seinen Dienst pi5-assistant beim Monitor hinzu.",
+		stopCamera: "Kameraansichten anhalten?",
+		stopCameraText:
+			"Nur ein Programm kann den Hailo-Chip benutzen. Die Kameraansichten halten an, und der Assistent startet. Schalte eine Ansicht ein, um sie zurückzuholen.",
+		stopCameraAct: "Anhalten und starten",
 		notListening:
 			"Kein Assistent nimmt diesen Knopf an: Der aus starter/ läuft nicht, lädt noch, oder ein anderes Programm antwortet hier.",
 		loading: "Liest…",

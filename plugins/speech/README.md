@@ -12,6 +12,7 @@ before the answer, and the turns before, to look at again. Never any sound: only
 1. Turn on **Raspberry Pi monitor** (`selop.raspi`) and add your Raspberry Pi, with your assistant's service among the watched ones.
 2. Install the starter's assistant: `starter/install-assistant.sh pi@raspberrypi.local`, then add the user service `pi5-assistant` to the
    monitor. **Talk** on the page makes it listen, **Stop** ends what it does.
+   When a use case has the Hailo chip, **Start the assistant** takes it back, after asking.
    Or let an assistant of your own print `[TALKS]` records: `docs/speech-records.md` in the repository has the format, and a few lines of Python.
    Whatever engines it uses, it only says what it does; every record but the first few is optional.
 3. **+ New** → **Speech Pipeline**, and choose the Raspberry Pi.

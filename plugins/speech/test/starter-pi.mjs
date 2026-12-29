@@ -3,7 +3,9 @@ import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 
-console.log(`@@begin ${Math.floor(Date.now() / 1000)}\nhost raspi\n@@end`);
+console.log(
+	`@@begin ${Math.floor(Date.now() / 1000)}\nhost raspi\nunit user pi5-assistant LoadState=loaded\tActiveState=active\t\n@@end`,
+);
 const program = fileURLToPath(new URL("../../../starter/assistant.py", import.meta.url));
 const assistant = spawn("python3", ["-B", program, "--pretend"], { stdio: ["ignore", "ignore", "pipe"] });
 let count = 0;

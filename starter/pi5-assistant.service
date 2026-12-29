@@ -2,6 +2,9 @@
 Description=Voice assistant (raspberry-pi5-pi-roam)
 
 [Service]
+# It says itself when its models are loaded; the first time after a start that can take a while.
+Type=notify
+TimeoutStartSec=120
 # Its options, written by install-assistant.sh, and the key for --brain cloud, written by you.
 EnvironmentFile=%h/pi5-assistant/assistant.env
 EnvironmentFile=-%h/pi5-assistant/secrets.env

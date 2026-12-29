@@ -2,10 +2,8 @@
 // printed, in ms since the turn began. Nothing here was recorded anywhere.
 const LINES = [
 	{
-		words: "What is the weather like tomorrow?",
-		filler: "Let me have a look.",
-		search: true,
-		answer: ["Tomorrow will be sunny and warm.", "Take a hat with you!"],
+		words: "How far away is the moon?",
+		answer: ["The moon is about 384,000 kilometres away.", "Light gets there in little more than a second."],
 	},
 	{ words: "Set a timer for ten minutes.", answer: ["Ten minutes, starting now."] },
 	{ words: "Why is the sky blue?", filler: "Good question.", answer: ["Air scatters blue light the most."] },
@@ -26,10 +24,10 @@ function loudness(kind, from, ms) {
 }
 
 /** One turn's records; `after` is each one's `t` since the turn began. */
-export function turnOf({ words, filler, answer, search = false }, by = "wake word") {
+export function turnOf({ words, filler, answer, search = false }, by = "button") {
 	const spoken = words.length * 65;
 	const heard = 300 + spoken + 900;
-	const engine = "Phonon";
+	const engine = "Piper";
 	const records = [
 		{ kind: "start", after: 0, by },
 		...loudness("mic", 150, spoken + 1000),
@@ -42,7 +40,12 @@ export function turnOf({ words, filler, answer, search = false }, by = "wake wor
 		{ kind: "heard", after: heard + 120, text: words, engine: "Moonshine" },
 	];
 	records.push({ kind: "output", after: heard + 260, name: "Kitchen speaker" });
-	records.push({ kind: "doing", after: heard + 200, text: "asking the model" });
+	records.push({
+		kind: "doing",
+		after: heard + 200,
+		text: "thinking on Hailo",
+		engine: "Qwen2.5-1.5B",
+	});
 	if (search) records.push({ kind: "doing", after: heard + 700, text: "searching the web" });
 	const thought = heard + 1500;
 	let free = heard + 200;

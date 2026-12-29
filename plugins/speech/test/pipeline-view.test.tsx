@@ -7,17 +7,17 @@ import { type ComponentPage, componentPage } from "@earendil-works/pi-roam/v1/te
 import { waitFor, within } from "@testing-library/dom";
 import { earlierTalk } from "../../../scripts/demo-talk.mjs";
 import { PiKind } from "../../raspi/contract.ts";
-import { type Fake, fakeSsh, removeFake } from "../../raspi/test/fake-ssh.node.ts";
+import { type Fake, fakeSsh, ranOn, removeFake } from "../../raspi/test/fake-ssh.node.ts";
 import { journalLine } from "../../raspi/test/sample.ts";
 import { PipelineKind, PipelineView } from "../contract.ts";
 
 let folder: string;
 afterEach(() => removeFake(folder));
 
-async function pipelinePage(fake: Fake): Promise<ComponentPage> {
+async function pipelinePage(fake: Fake, service = "my-app"): Promise<ComponentPage> {
 	folder = await fakeSsh(fake);
 	const page = await componentPage({ as: "owner" });
-	const input = { host: "pi@raspi", services: [{ name: "my-app", user: true }] };
+	const input = { host: "pi@raspi", services: [{ name: service, user: true }] };
 	const pi = await page.make(PiKind, { name: "Pi", input });
 	page.show(await page.make(PipelineKind, { name: "Pipeline", input: { pi } }), PipelineView);
 	return page;
@@ -34,7 +34,8 @@ it("shows the latest turn, and an earlier one when it is picked", async () => {
 	await page.screen.findByText("Latest turn");
 	stage(page, "Speech to text").getByText("Set a timer for ten minutes.");
 	stage(page, "Speech to text").getByText("Moonshine");
-	stage(page, "Thinking").getByText("asking the model");
+	stage(page, "Thinking").getByText("thinking on Hailo");
+	stage(page, "Thinking").getByText("Qwen2.5-1.5B");
 	stage(page, "Text to speech").getByText("1 of 1 made");
 	stage(page, "Speaker").getByText("Kitchen speaker");
 	assert.equal(spoken(page), "Set a timer for ten minutes. Ten minutes, starting now.");
@@ -126,7 +127,7 @@ it("scrolls a long answer along with the voice, by whole lines", async () => {
 
 it("makes the starter's assistant listen, and stops it", async () => {
 	const live = "plugins/speech/test/starter-pi.mjs";
-	const page = await pipelinePage({ live, answers: { TALKS: "" }, runs: "pi5-assistant.sock" });
+	const page = await pipelinePage({ live, answers: { TALKS: "" }, runs: "pi5-assistant.sock" }, "pi5-assistant");
 	const talk = await page.screen.findByRole("button", { name: "Talk" });
 	// It takes a moment to start, as on a Raspberry Pi: until then the button says so.
 	await waitFor(
@@ -142,8 +143,41 @@ it("makes the starter's assistant listen, and stops it", async () => {
 	await page.screen.findByRole("button", { name: "Talk" });
 });
 
+/** A Raspberry Pi with the starter's assistant installed, `active` as systemd says it. */
+const installed = (active: string, more: Record<string, string> = {}): Fake => ({
+	over: { "unit user": `pi5-assistant LoadState=loaded\tActiveState=${active}\t`, holder: "", ...more },
+	answers: { TALKS: "" },
+	runs: "pi5-assistant.sock",
+});
+
 it("says so when no assistant takes the button", async () => {
-	const page = await pipelinePage({ answers: { TALKS: "" }, runs: "pi5-assistant.sock" });
+	const page = await pipelinePage(installed("active"), "pi5-assistant");
 	await page.user.click(await page.screen.findByRole("button", { name: "Talk" }));
 	await page.screen.findByText(/No assistant takes this button/);
+});
+
+it("waits while the assistant loads its models", async () => {
+	const page = await pipelinePage(installed("activating"), "pi5-assistant");
+	await page.screen.findByText(/loads its models/);
+	assert.equal(page.screen.queryByRole("button", { name: "Talk" }), null);
+});
+
+it("takes the chip back from the camera program, after asking", async () => {
+	const camera = { program: "active --task detection", holder: "user pi5-camera python3 camera.py" };
+	const page = await pipelinePage(installed("inactive", camera), "pi5-assistant");
+	await page.screen.findByText(/camera program uses the Hailo chip/);
+	await page.user.click(page.screen.getByRole("button", { name: "Start the assistant" }));
+	assert.equal(await ranOn(folder), "", "it asks first");
+	await page.user.click(await page.screen.findByRole("button", { name: "Stop them and start" }));
+	await waitFor(async () => {
+		const ran = await ranOn(folder);
+		const [stopped, started] = ["stop pi5-camera", "restart 'pi5-assistant'"].map((each) => ran.indexOf(each));
+		assert.ok(stopped! >= 0 && started! > stopped!, ran);
+	});
+});
+
+it("offers to watch an assistant the monitor doesn't", async () => {
+	const page = await pipelinePage({ over: { holder: "user pi5-assistant assistant.py" }, answers: { TALKS: "" } });
+	await page.user.click(await page.screen.findByRole("button", { name: "Watch it" }));
+	await waitFor(() => assert.equal(page.screen.queryByRole("button", { name: "Watch it" }), null));
 });
