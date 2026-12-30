@@ -101,15 +101,16 @@ function once({ host, script, onBlock, onLog, onLive }: Probe, signal: AbortSign
 	});
 }
 
-/** Runs `command` on the Pi and answers what it printed; rejects with its last words when it fails. */
-function run(host: string, command: string, signal: AbortSignal | undefined): Promise<string> {
+/** Runs `command` on the Pi and answers what it printed; rejects with its last words when it fails or takes over `timeout` ms. */
+function run(host: string, command: string, timeout: number, signal: AbortSignal | undefined): Promise<string> {
 	return new Promise((resolve, reject) => {
 		execFile(
 			"ssh",
 			[...OPTIONS, "--", host, command],
-			{ timeout: 30_000, maxBuffer: 16 << 20, signal },
+			{ timeout, maxBuffer: 16 << 20, signal },
 			(error, stdout, stderr) => {
 				if (error === null) resolve(stdout);
+				else if (error.killed) reject(new Error(`no answer within ${timeout / 1000} s`));
 				else reject(new Error((stderr.trim() || error.message).split("\n").at(-1)));
 			},
 		);
@@ -117,9 +118,9 @@ function run(host: string, command: string, signal: AbortSignal | undefined): Pr
 }
 
 /** `run` for a call: ends with it, and a failure is the caller's to read, in the Pi's own words. */
-export async function runFor(host: string, command: string, ctx: Context): Promise<string> {
+export async function runFor(host: string, command: string, ctx: Context, timeout = 30_000): Promise<string> {
 	try {
-		return await run(host, command, ctx.abortSignal);
+		return await run(host, command, timeout, ctx.abortSignal);
 	} catch (error) {
 		ctx.abortSignal?.throwIfAborted();
 		const why = error instanceof Error ? error.message : String(error);

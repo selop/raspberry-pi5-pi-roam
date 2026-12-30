@@ -22,6 +22,9 @@ import { quoted } from "./probe.ts";
 import { runFor } from "./ssh.ts";
 import { PiStore, serveStore } from "./store.ts";
 
+/** How long turning use cases on or off may take: systemd gives a service that doesn't stop 90 s, and starting is watched. */
+const SWITCH_MS = 150_000;
+
 export default defineFacet((host, self) => {
 	serveStore(host);
 	serveMonitor(host);
@@ -71,7 +74,12 @@ export default defineFacet((host, self) => {
 					if (options === undefined)
 						throw invalid("args", "raspi: no camera program", { message: messages.message("noProgram") });
 					await monitor.restarting(ctx);
-					await runFor(current.host, tasks.length === 0 ? HAND_BACK : startCommand(options, stops), ctx);
+					await runFor(
+						current.host,
+						tasks.length === 0 ? HAND_BACK : startCommand(options, stops),
+						ctx,
+						SWITCH_MS,
+					);
 					// What it finds is read from its journal, which only a watched service has here.
 					const { services } = settings() ?? current;
 					if (tasks.length > 0 && !services.some((each) => sameUnit(each, PROGRAM)))
