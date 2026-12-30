@@ -2,6 +2,7 @@
 
 ### Fixed
 
+- A service that fails, or a camera that goes, raises its alarm also while another one is known to be off.
 - A record over 4096 bytes, such as many outlines or people in one frame, is no longer lost, and leaves no blank line in the log.
 
 ## [0.1.0]
