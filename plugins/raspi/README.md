@@ -54,7 +54,7 @@ It is noted on the Raspberry Pi (`~/pi5-camera/stood-aside`), and starts again w
 stopped but what the question named; a program that is no service never is. If the camera program doesn't stay up, all is put back.
 
 Loading the models takes about 10 seconds. When the Raspberry Pi starts again, use cases that were on
-come back and those that were off stay off. Only if a service stood aside for them, that service has the chip after a restart. A service that is off on purpose, for a use case or because no use case is on, raises no alarm.
+come back and those that were off stay off. Only if a service that starts with the Raspberry Pi stood aside for them, that service has the chip after a restart. A service that is off on purpose, for a use case or because no use case is on, raises no alarm.
 
 ## Alarms
 

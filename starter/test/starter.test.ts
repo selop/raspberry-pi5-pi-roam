@@ -1,7 +1,9 @@
 // The starter against what reads it: the programs' records are ones the plugins understand, the scripts parse, and the onboarding prompt names plugins and files that exist.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { isFor, previewOf, recordOf, sessionsOf, withRecords } from "../../plugins/raspi/sight/records.ts";
@@ -55,6 +57,34 @@ it("has scripts sh accepts, and an installer that refuses what it can't pass on"
 	for (const script of ["install.sh", "install-assistant.sh", "install-face.sh"]) {
 		const install = (...args: string[]) => spawnSync("sh", [`${ROOT}/starter/${script}`, ...args]).status;
 		assert.deepEqual([install(), install("-oProxyCommand=x"), install("pi@pi", "--llm", "$(x)")], [2, 2, 2], script);
+	}
+});
+
+it("installs a camera program that starts with the Raspberry Pi, unless who stood aside for it does", () => {
+	const home = mkdtempSync(join(tmpdir(), "selop-install-"));
+	try {
+		const bin = {
+			ssh: 'shift 2; exec sh -c "$1"',
+			scp: "exit 0",
+			systemctl: `case "$*" in *is-enabled*) [ -e "$HOME/at-start" ] ;; *able*) echo "$*" >>"$HOME/did" ;; esac`,
+			journalctl: `echo '[SEES] {"kind":"boxes"}'`,
+		};
+		mkdirSync(join(home, "bin"));
+		for (const [name, script] of Object.entries(bin))
+			writeFileSync(join(home, "bin", name), `#!/bin/sh\n${script}\n`, { mode: 0o755 });
+		const env = { ...process.env, HOME: home, PATH: `${home}/bin:${process.env.PATH}` };
+		const install = () => {
+			const { status, stderr } = spawnSync("sh", [`${ROOT}/starter/install.sh`, "pi@pi"], { env, encoding: "utf8" });
+			assert.equal(status, 0, stderr);
+			return readFileSync(join(home, "did"), "utf8").trim().split("\n").at(-1);
+		};
+		assert.equal(install(), "--user enable pi5-camera");
+		writeFileSync(join(home, "pi5-camera/stood-aside"), "user my-agent\n");
+		assert.equal(install(), "--user enable pi5-camera");
+		writeFileSync(join(home, "at-start"), "");
+		assert.equal(install(), "--user disable pi5-camera");
+	} finally {
+		rmSync(home, { recursive: true, force: true });
 	}
 });
 

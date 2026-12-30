@@ -14,7 +14,7 @@ import {
 import { type MachineId, ThisDevice } from "@earendil-works/pi-roam/v1/environments";
 import { callerOf, OneThing, serveRequestTypes, Things, thingServer } from "@earendil-works/pi-roam/v1/server";
 import { checkMachine, machineAnswer } from "@earendil-works/pi-roam/v1/server/environments";
-import { HAND_BACK, optionsWith, PROGRAM, sameUnit, startCommand, switchMs } from "./camera-program.ts";
+import { HAND_BACK, optionsWith, PROGRAM, sameUnit, startCommand, switchMs, tasksNow } from "./camera-program.ts";
 import { AlarmRequest, HOT_DEFAULT, PiKind, SERVICES_MAX, type ServiceName } from "./contract.ts";
 import { messages } from "./messages.ts";
 import { PiMonitor, serveMonitor } from "./monitor.ts";
@@ -70,8 +70,11 @@ export default defineFacet((host, self) => {
 					const options = program === null ? undefined : optionsWith(program.options, tasks);
 					if (options === undefined)
 						throw invalid("args", "raspi: no camera program", { message: messages.message("noProgram") });
+					// Turning one of several off needs no room among the watched services.
+					const before = program === null ? [] : tasksNow(program);
+					const adds = tasks.some((task) => !before.includes(task));
 					// Before anything is switched.
-					if (tasks.length > 0) withProgram(current.services, "servicesFull");
+					if (adds) withProgram(current.services, "servicesFull");
 					await monitor.restarting(ctx);
 					await runFor(
 						current.host,
@@ -81,7 +84,8 @@ export default defineFacet((host, self) => {
 					);
 					// What it finds is read from its journal, which only a watched service has here.
 					const { services } = settings() ?? current;
-					const watched = tasks.length > 0 ? withProgram(services, "onUnwatched") : services;
+					const watches = adds || (tasks.length > 0 && services.length < SERVICES_MAX);
+					const watched = watches ? withProgram(services, "onUnwatched") : services;
 					if (watched !== services) await store.changeSettings({ pi, change: { services: watched } }, ctx);
 					return null;
 				},
