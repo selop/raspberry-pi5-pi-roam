@@ -28,6 +28,7 @@ import math
 import os
 import queue
 import re
+import select
 import signal
 import socket
 import subprocess
@@ -44,9 +45,11 @@ SPOKE = 3                   # and how many in a row count: a click is no word
 HANG = 0.9                  # seconds of quiet after the last word that end a question
 NOBODY = 5.0                # seconds without a word after which nobody spoke
 LONGEST = 20.0              # seconds a question may take
+MUTE = 5.0                  # seconds without any sound, not even silence, after which the microphone is broken
 MAX_GAIN = 8.0              # how much a quiet microphone is turned up for speech to text
 LEVEL = 0.05                # seconds each level of loudness stands for
 EVERY = 0.25                # seconds of loudness in one record: four a second look live
+STUCK = 10                  # seconds a speaker may be late with what it was given
 LEAD = 0.25                 # seconds of silence before an answer: a sleeping speaker swallows its start
 REMEMBERED = 6              # questions and answers kept in mind,
 FORGET = 300                # until nobody spoke for this many seconds
@@ -201,21 +204,27 @@ class Ear:
         command = ["arecord", "-q", "-D", self.microphone, "-t", "raw", "-f", "S16_LE", "-r", str(RATE), "-c", "1"]
         state, tail = numpy.zeros((2, 1, 128), numpy.float32), numpy.zeros(64, numpy.float32)
         pause, levels, words, why = Pause(), Levels("mic", BLOCK / RATE), Words(self.moonshine), None
-        with Running(command, stdout=subprocess.PIPE) as recording:
+        with Running(command, stdout=subprocess.PIPE, bufsize=0) as recording:    # unbuffered: select sees only the pipe
+            block, last = b"", time.monotonic()
             try:
                 while why is None:
+                    # Never just read: a microphone that hangs would hold up Stop too.
+                    came = select.select([recording.stdout], [], [], 0.1)[0]
                     if stop.is_set():
                         return None
-                    block = recording.stdout.read(BLOCK * 2)
-                    if len(block) < BLOCK * 2:
+                    if came and (piece := recording.stdout.read(BLOCK * 2 - len(block))):
+                        block, last = block + piece, time.monotonic()
+                    elif came or time.monotonic() - last > MUTE:
                         raise Trouble("mic", "the microphone gives no sound")
+                    if len(block) < BLOCK * 2:
+                        continue
                     levels.add(loudness(array.array("h", block)), time.monotonic() - BLOCK / RATE)
                     sound = numpy.frombuffer(block, numpy.int16).astype(numpy.float32) / 32768
                     words.add(sound)
                     sure, state = self.silero.run(None, {"input": numpy.concatenate([tail, sound])[None], "state": state,
                                                          "sr": numpy.array(RATE, numpy.int64)})
                     tail = sound[-64:]
-                    why = pause.feed(float(sure[0, 0]))
+                    why, block = pause.feed(float(sure[0, 0])), b""
             finally:
                 levels.say()
                 text = words.end()
@@ -456,9 +465,10 @@ class Speaker:
         command = ["aplay", "-q", "-D", self.name, "-t", "raw", "-f", "S16_LE", "-r", str(rate), "-c", "1"]
         step = round(rate * LEVEL) * 2
         loud: list[float] = []
-        ended = threading.Event()                       # and when all of it was handed over
+        handed: float | None = None                     # since when it is the speaker's turn; None while the voice makes more
         with Running(command, stdin=subprocess.PIPE) as playing:
             def fill() -> None:
+                nonlocal handed
                 rest = b""
                 with contextlib.suppress(OSError, ValueError):      # it was stopped
                     for piece in pieces:
@@ -466,10 +476,12 @@ class Speaker:
                         while len(rest) >= step:
                             loud.append(loudness(array.array("h", rest[:step])))
                             rest = rest[step:]
-                        playing.stdin.write(piece)
+                        handed = time.monotonic()
+                        playing.stdin.write(piece)      # blocks while the pipe is full
                         playing.stdin.flush()
+                        handed = None
                     playing.stdin.close()
-                ended.set()
+                handed = time.monotonic()
             threading.Thread(target=fill, daemon=True).start()
             begun, levels, told = time.monotonic(), Levels("speaker", LEVEL), 0
             while playing.poll() is None and not stop.wait(LEVEL):
@@ -477,7 +489,8 @@ class Speaker:
                     if not quiet:
                         levels.add(loud[told], begun + told * LEVEL)
                     told += 1
-                if ended.is_set() and time.monotonic() - begun > len(loud) * LEVEL + 10:
+                since = handed                          # `fill` may change it meanwhile
+                if since is not None and time.monotonic() - since > len(loud) * LEVEL + STUCK:
                     raise Trouble("speaker", "the speaker takes no sound")
             levels.say()
             if playing.poll():

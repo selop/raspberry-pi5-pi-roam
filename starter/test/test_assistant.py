@@ -78,6 +78,55 @@ class Listening(unittest.TestCase):
         self.assertEqual(ends((60, 0.9))[0], "too long")
 
 
+class SilentMicrophone(unittest.TestCase):
+    def listen(self, script: str, stop: threading.Event, sure=0.0):
+        """What `Ear.listen` gives with this stand-in for arecord, which has to be gone afterwards."""
+        try:
+            import numpy
+        except ImportError:
+            self.skipTest("numpy")
+        ear = assistant.Ear.__new__(assistant.Ear)
+        ear.microphone, ear.silero, ear.moonshine = "default", unittest.mock.Mock(), unittest.mock.Mock()
+        ear.silero.run.side_effect = lambda _, given: (numpy.array([[sure]]), given["state"])
+        ear.moonshine.create_stream.return_value.stop.return_value.lines = [unittest.mock.Mock(text="Hello?")]
+        started, popen = [], assistant.subprocess.Popen
+
+        def start(*args, **more):
+            started.append(popen(*args, **more))
+            return started[-1]
+        with tempfile.TemporaryDirectory() as folder:
+            with open(os.path.join(folder, "arecord"), "w") as file:
+                file.write("#!/bin/sh\n" + script)
+            os.chmod(file.name, 0o755)
+            path = folder + os.pathsep + os.environ["PATH"]
+            with unittest.mock.patch.dict(os.environ, PATH=path), contextlib.redirect_stderr(io.StringIO()), \
+                    unittest.mock.patch.object(assistant.subprocess, "Popen", start):
+                try:
+                    return ear.listen(stop)
+                finally:
+                    self.assertIsNotNone(started[0].returncode)
+                    ear.moonshine.create_stream.return_value.close.assert_called_once()
+
+    def test_stop_ends_it(self):
+        stop = threading.Event()
+        press = threading.Timer(0.2, stop.set)
+        press.start()
+        self.addCleanup(press.join)
+        before = time.monotonic()
+        self.assertIsNone(self.listen("exec sleep 5", stop))
+        self.assertLess(time.monotonic() - before, 2)
+
+    def test_without_stop_it_is_named(self):
+        before = time.monotonic()
+        with unittest.mock.patch.object(assistant, "MUTE", 0.3), self.assertRaises(assistant.Trouble) as why:
+            self.listen("exec sleep 5", threading.Event())
+        self.assertEqual((why.exception.stage, str(why.exception)), ("mic", "the microphone gives no sound"))
+        self.assertLess(time.monotonic() - before, 2)
+
+    def test_sound_in_odd_pieces_is_listened_to_as_before(self):
+        self.assertEqual(self.listen("exec dd if=/dev/zero bs=700 count=2000", threading.Event(), 0.9), "Hello?")
+
+
 class Talking(unittest.TestCase):
     def test_says_whole_sentences_as_they_come(self):
         pieces = ["It is 3.", "5 degrees", " now. Take a", " hat! 🎩 And then the"]
@@ -125,6 +174,40 @@ class Talking(unittest.TestCase):
         fake = Fake(heard=None)
         self.assertEqual(turn(fake)[-1]["why"], "nobody spoke")
         self.assertEqual(fake.asked, [])
+
+
+class StuckSpeaker(unittest.TestCase):
+    def play(self, aplay: str, pieces) -> bool:
+        """Plays at 480 KB a second to a stand-in for `aplay`; stopped after 8 seconds, so that a failure doesn't hang."""
+        stop = threading.Event()
+        late = threading.Timer(8, stop.set)
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "aplay")
+            with open(path, "w") as file:
+                file.write(f"#!/bin/sh\nexec {aplay}\n")
+            os.chmod(path, 0o755)
+            late.start()
+            try:
+                with (unittest.mock.patch.dict(os.environ, PATH=f"{folder}:{os.environ['PATH']}"),
+                      unittest.mock.patch.object(assistant, "STUCK", 0.5), contextlib.redirect_stderr(io.StringIO())):
+                    return assistant.Speaker("default").play(pieces, 240000, stop)
+            finally:
+                late.cancel()
+
+    def test_a_speaker_that_takes_no_sound_is_named(self):
+        with self.assertRaisesRegex(assistant.Trouble, "takes no sound") as caught:
+            self.play("sleep 300", [bytes(480000)])       # far more than the pipe holds
+        self.assertEqual(caught.exception.stage, "speaker")
+
+    def test_a_speaker_that_takes_it_all_plays_to_the_end(self):
+        self.assertTrue(self.play("cat >/dev/null", [bytes(480000)]))
+
+    def test_a_slow_voice_is_no_stuck_speaker(self):
+        def slow():
+            yield bytes(1000)
+            time.sleep(1)
+            yield bytes(480000)
+        self.assertTrue(self.play("cat >/dev/null", slow()))
 
 
 class Pressing(unittest.TestCase):
