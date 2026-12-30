@@ -95,8 +95,13 @@ back() {
 }
 `;
 
-/** The command that turns every use case off and starts again what stood aside for them. */
-export const HAND_BACK = `${COMMON}systemctl --user stop pi5-camera 9>&- && back stood-aside`;
+/**
+ * The command that turns every use case off, also for the Raspberry Pi's next start (`install.sh` enables the program), and starts
+ * again what stood aside for them.
+ */
+export const HAND_BACK = `${COMMON}systemctl --user stop pi5-camera 9>&- && back stood-aside
+code=$?
+systemctl --user --quiet disable pi5-camera && exit $code`;
 
 /**
  * The command that runs the program with `options` (`optionsWith`'s). Whoever holds the chip or the camera is stopped for it, and
@@ -148,5 +153,7 @@ for _ in 1 2 3 4 5 6 7 8; do
   echo "the camera program stopped again: $why" >&2
   exit 1
 done
+# Who stood aside starts with the Raspberry Pi again: the program must not meet them there.
+if [ -s stood-aside ]; then systemctl --user --quiet disable pi5-camera || exit 1; fi
 rm -f asking held camera.env.before stood-aside.before`;
 }

@@ -58,9 +58,11 @@ beforeEach(async () => {
 	const bin = {
 		// `breaks` holds a unit that doesn't stay up; `stuck` one that doesn't stop.
 		systemctl: `[ "$1" = --user ] && shift
+[ "$1" = --quiet ] && shift
 verb=$1; unit=$2
 case $verb in
   show) cat "$HOME/units/$unit" ;;
+  disable) echo "disable $unit" >>"$HOME/did" ;;
   start | restart)
     echo "$verb $unit" >>"$HOME/did"
     if [ "$(cat "$HOME/breaks" 2>/dev/null)" = "$unit" ]; then echo failed >"$HOME/units/$unit"; else echo active >"$HOME/units/$unit"; fi ;;
@@ -110,6 +112,18 @@ it("stops who holds the chip, runs the use cases, and starts it again at the end
 	assert.deepEqual(await run(HAND_BACK), { code: 0, said: "" });
 	assert.deepEqual([await text("units/my-agent"), await text("units/pi5-camera")], ["active", "inactive"]);
 	assert.equal(await text("pi5-camera/stood-aside"), "");
+});
+
+it("stays off at the next start once turned off, and leaves the chip then to who stood aside", async () => {
+	await put("units/my-agent", "inactive\n");
+	assert.equal((await run(startCommand("--task pose", []))).code, 0);
+	assert.doesNotMatch(await text("did"), /disable/, "nobody else wants the chip");
+	assert.equal((await run(HAND_BACK)).code, 0);
+	assert.match(await text("did"), /disable pi5-camera$/);
+	await put("did", "");
+	await put("units/my-agent", "active\n");
+	assert.equal((await run(startCommand("--task pose", [AGENT]))).code, 0);
+	assert.match(await text("did"), /disable pi5-camera$/);
 });
 
 it("touches nothing when somebody else holds the chip than was agreed to", async () => {
