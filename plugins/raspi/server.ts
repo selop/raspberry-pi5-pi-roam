@@ -14,16 +14,13 @@ import {
 import { type MachineId, ThisDevice } from "@earendil-works/pi-roam/v1/environments";
 import { callerOf, OneThing, serveRequestTypes, Things, thingServer } from "@earendil-works/pi-roam/v1/server";
 import { checkMachine, machineAnswer } from "@earendil-works/pi-roam/v1/server/environments";
-import { HAND_BACK, optionsWith, PROGRAM, sameUnit, startCommand } from "./camera-program.ts";
+import { HAND_BACK, optionsWith, PROGRAM, sameUnit, startCommand, switchMs } from "./camera-program.ts";
 import { AlarmRequest, HOT_DEFAULT, PiKind, SERVICES_MAX, type ServiceName } from "./contract.ts";
 import { messages } from "./messages.ts";
 import { PiMonitor, serveMonitor } from "./monitor.ts";
 import { quoted } from "./probe.ts";
 import { runFor } from "./ssh.ts";
 import { PiStore, serveStore } from "./store.ts";
-
-/** How long turning use cases on or off may take: systemd gives a service that doesn't stop 90 s, and starting is watched. */
-const SWITCH_MS = 150_000;
 
 export default defineFacet((host, self) => {
 	serveStore(host);
@@ -80,7 +77,7 @@ export default defineFacet((host, self) => {
 						current.host,
 						tasks.length === 0 ? HAND_BACK : startCommand(options, stops),
 						ctx,
-						SWITCH_MS,
+						switchMs(tasks.length === 0 ? (monitor.now.value.snapshot?.aside.length ?? 0) : stops.length),
 					);
 					// What it finds is read from its journal, which only a watched service has here.
 					const { services } = settings() ?? current;
