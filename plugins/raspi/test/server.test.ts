@@ -123,7 +123,7 @@ it("runs use cases, stopping only what was agreed to, and hands the chip back", 
 		assert.deepEqual(settings?.services, [APP, NGINX, { name: "pi5-camera", user: true }]);
 		await until(ref.now!, ({ snapshot }) => snapshot !== null, within("the next sample", ctx));
 		await ref.runUseCases!({ tasks: [], stops: [] }, ctx);
-		assert.match(await ranOn(folder), /stop pi5-camera 9>&- && back stood-aside\n$/);
+		assert.match(await ranOn(folder), /stop pi5-camera 9>&- && back stood-aside\n/);
 	});
 });
 

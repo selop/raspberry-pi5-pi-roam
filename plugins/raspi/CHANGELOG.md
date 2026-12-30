@@ -2,6 +2,7 @@
 
 ### Fixed
 
+- A camera program that was turned off stays off when the Raspberry Pi starts again, and doesn't take the chip there from a service that stood aside.
 - Turning a use case on waits for a service that is slow to stop, and a command that takes too long says so.
 - Settings changed while a use case is turned on stay.
 - A service that fails, or a camera that goes, raises its alarm also while another one is known to be off.
