@@ -1,7 +1,7 @@
 {
 	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
 	"name": "selop.hailo-segmentation",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"title": "Instance segmentation",
 	"description": "The outline of each thing in front of a Raspberry Pi's camera, live, two of a kind apart. Runs on the Hailo chip of an AI HAT+; of the picture, only a preview in big pixels.",
 	"icon": "shapes",

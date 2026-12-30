@@ -1,7 +1,7 @@
 {
 	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
 	"name": "selop.workbench",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"title": "Hardware on the start screen",
 	"description": "Shows your Raspberry Pi 5, its AI HAT+ 2, camera, microphone, touch display, cooler and power supply on the start screen, isometric, to turn and take apart. Press a part to open its plugin: the monitor, what the camera sees, or what the microphone hears.",
 	"icon": "layers",
