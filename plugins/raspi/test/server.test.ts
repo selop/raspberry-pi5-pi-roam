@@ -138,6 +138,21 @@ it("turns no use case on when the camera program can't be watched too, and drops
 	});
 });
 
+it("turns one of several use cases off also where the camera program has no room to be watched", async () => {
+	const stream = join(folder, "stream");
+	const sample = await readFile(stream, "utf8");
+	await writeFile(stream, sample.replaceAll("program inactive --task detection", "program active --task pose,depth"));
+	await as(owner, async (ref, ctx) => {
+		const services = Array.from({ length: 20 }, (_, n) => ({ name: `app-${n}`, user: true }));
+		await ref.configure!({ services }, ctx);
+		await until(ref.now!, ({ snapshot }) => snapshot?.program?.active === "active", within("a sample", ctx));
+		await ref.runUseCases!({ tasks: ["depth"], stops: [] }, ctx);
+		assert.match(await ranOn(folder), /'--task depth' >camera.env/);
+		assert.deepEqual((await ref.status!({}, ctx)).settings?.services, services);
+		await refused(ref.runUseCases!({ tasks: ["depth", "detection"], stops: [] }, ctx), "invalid", "servicesFull");
+	});
+});
+
 it("keeps settings changed while a use case is turned on", async () => {
 	await as(owner, async (ref, ctx) => {
 		await until(ref.now!, ({ snapshot }) => snapshot !== null, within("a sample", ctx));

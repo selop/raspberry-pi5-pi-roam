@@ -63,11 +63,12 @@ beforeEach(async () => {
 	await writeFile(join(home, "units/pi5-camera"), "inactive");
 	const bin = {
 		// `breaks` holds a unit that doesn't stay up; `stuck` one that doesn't stop.
-		systemctl: `[ "$1" = --user ] && shift
+		systemctl: `case $1 in --user | --system) shift ;; esac
 [ "$1" = --quiet ] && shift
 verb=$1; unit=$2
 case $verb in
   show) cat "$HOME/units/$unit" ;;
+  is-enabled) [ ! -e "$HOME/by-hand" ] ;;
   enable | disable)
     echo "$verb $unit" >>"$HOME/did"
     [ ! -e "$HOME/readonly" ] || exit 1 ;;
@@ -135,6 +136,9 @@ it("stays off at the next start once turned off, and leaves the chip then to who
 	await put("units/my-agent", "active\n");
 	assert.equal((await run(startCommand("--task pose", [AGENT]))).code, 0);
 	assert.match(await text("did"), /disable pi5-camera$/);
+	await put("by-hand", "");
+	assert.equal((await run(startCommand("--task pose,depth --pretend", []))).code, 0);
+	assert.match(await text("did"), /enable pi5-camera$/, "who stood aside doesn't start by itself, or is gone");
 });
 
 it("touches nothing when somebody else holds the chip than was agreed to", async () => {

@@ -38,11 +38,15 @@ export type Standing = {
 
 const running = (active: string): boolean => active === "active" || active === "activating" || active === "reloading";
 
+/** The use cases that run now. */
+export const tasksNow = ({ active, tasks }: NonNullable<Snapshot["program"]>): readonly Task[] =>
+	running(active) ? tasks : [];
+
 /** How `task` stands in `snapshot`. */
 export function standingOf(snapshot: Pick<Snapshot, "program" | "holders" | "aside">, task: Task): Standing {
 	const { program, holders, aside } = snapshot;
 	if (program === null) return { is: "absent", next: [], stops: [], blocked: [], back: [] };
-	const now = running(program.active) ? program.tasks : [];
+	const now = tasksNow(program);
 	const on = now.includes(task);
 	const next = on ? now.filter((each) => each !== task) : [...now, task];
 	// Made-up results need neither the chip nor the camera.
@@ -159,8 +163,11 @@ for _ in 1 2 3 4 5 6 7 8; do
   echo "the camera program stopped again: $why" >&2
   exit 1
 done
-# Who stood aside starts with the Raspberry Pi again: the program must not meet them there. With nobody aside it comes back itself.
-if [ -s stood-aside ]; then next=disable; else next=enable; fi
+# Who stood aside may start with the Raspberry Pi again: the program must not meet them there. Otherwise it comes back itself.
+next=enable
+[ -f stood-aside ] && while read -r scope unit; do
+  systemctl "--$scope" --quiet is-enabled "$unit" </dev/null >/dev/null 2>&1 && next=disable
+done <stood-aside
 systemctl --user --quiet $next pi5-camera || { undo; echo "what starts with the Raspberry Pi couldn't be changed ($next pi5-camera)" >&2; exit 1; }
 rm -f asking held camera.env.before stood-aside.before`;
 }

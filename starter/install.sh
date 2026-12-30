@@ -38,7 +38,12 @@ case "$*" in *--pretend*) ;; *depth*)
 esac
 scp -q "$here/pi5-camera.service" "$host:.config/systemd/user/pi5-camera.service"
 echo "CAMERA_OPTIONS=$*" | ssh -- "$host" 'cat > ~/pi5-camera/camera.env
-  systemctl --user daemon-reload && systemctl --user enable pi5-camera && systemctl --user restart pi5-camera'
+  # Not at the next start where a service that stood aside for it starts then: only one can have the chip.
+  next=enable
+  [ -f ~/pi5-camera/stood-aside ] && while read -r scope unit; do
+    systemctl "--$scope" --quiet is-enabled "$unit" </dev/null >/dev/null 2>&1 && next=disable
+  done <~/pi5-camera/stood-aside
+  systemctl --user daemon-reload && systemctl --user $next pi5-camera && systemctl --user restart pi5-camera'
 echo "Waiting for its first result (loading the models takes a while) …"
 ssh -- "$host" 'since=$(systemctl --user show pi5-camera -p InvocationID --value)
   said() { journalctl --user _SYSTEMD_INVOCATION_ID="$since" -o cat -q --no-pager 2>/dev/null; }

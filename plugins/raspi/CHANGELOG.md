@@ -2,7 +2,7 @@
 
 ### Fixed
 
-- Turning a use case on with 20 services watched says that there is no room for the camera program, instead of no longer watching the first one.
+- Turning a use case on with 20 services watched says that there is no room for the camera program, instead of no longer watching the first one; turning one of several off needs no room.
 - A camera program that was turned off stays off when the Raspberry Pi starts again, and doesn't take the chip there from a service that stood aside.
 - Turning a use case on waits for a service that is slow to stop, and a command that takes too long says so.
 - Settings changed while a use case is turned on stay.
