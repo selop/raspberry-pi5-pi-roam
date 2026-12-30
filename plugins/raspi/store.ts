@@ -16,7 +16,7 @@ import {
 	str,
 	WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
-import { ALARMS_MAX, Alarm, PiId, Settings } from "./contract.ts";
+import { ALARMS_MAX, Alarm, PiId, Settings, SettingsChange } from "./contract.ts";
 import { raspiPlugin } from "./plugin.ts";
 
 const AlarmV1 = obj({
@@ -48,8 +48,8 @@ export const PiStore = raspiPlugin.local("store", {
 	members: {
 		pis: queries(Row, { all: obj({}), one: obj({ pi: PiId }) }),
 		add: method(obj({ pi: PiId, workspace: WorkspaceId, settings: Settings })),
-		/** Replaces the settings of a Pi that is still there. */
-		setSettings: method(obj({ pi: PiId, settings: Settings })),
+		/** Changes the settings given of a Pi that is still there. */
+		changeSettings: method(obj({ pi: PiId, change: SettingsChange })),
 		/** Puts alarms in front of the ones kept. */
 		addAlarms: method(obj({ pi: PiId, alarms: arr(Alarm) })),
 		drop: method(obj({ pi: PiId })),
@@ -73,9 +73,10 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 					tx.put(rows, { pi, workspace, settings, alarms: [] });
 					return null;
 				}, ctx),
-			setSettings: ({ pi, settings }, ctx) =>
+			changeSettings: ({ pi, change }, ctx) =>
 				self.tx(async (tx) => {
-					tx.update(rows, { pi }, { settings });
+					const row = await tx.get(rows, { pi });
+					if (row !== undefined) tx.update(rows, { pi }, { settings: { ...row.settings, ...change } });
 					return null;
 				}, ctx),
 			addAlarms: ({ pi, alarms }, ctx) =>
