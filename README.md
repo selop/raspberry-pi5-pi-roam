@@ -1,16 +1,17 @@
-# Raspberry Pi 5 + AI HAT+ 2 + Pi Roam
+# Raspberry Pi 5 + AI HAT+ 2 (Hailo-10H) starter pack for Pi Roam
 
 [![CI](https://github.com/selop/raspberry-pi5-pi-roam/actions/workflows/ci.yml/badge.svg)](https://github.com/selop/raspberry-pi5-pi-roam/actions/workflows/ci.yml)
+
+Edge AI on a Raspberry Pi 5 with an AI HAT+ 2, ready to build on: **object detection, pose estimation, instance segmentation and depth
+estimation** (YOLO and others) from the camera, a **vision model** you can ask about what it sees, and a **voice assistant** with a small
+language model on the Hailo-10H chip. A prompt finds out what you have and sets it up, and plugins show live how the board is doing and what
+the chip sees.
 
 [![A Raspberry Pi 5, its AI HAT+ 2, camera, microphone, touch display, cooler and power supply on Pi Roam's start screen, taken apart, each with a label](plugins/workbench/demo.webp)](plugins/workbench/README.md)
 
 **On the board:** [Raspberry Pi 5](plugins/raspi/README.md), how it is doing · [AI HAT+ 2](#the-plugins), four use cases on its
 chip · [Camera Module 3](plugins/hailo-detection/README.md), what it sees · [USB microphone](plugins/speech/README.md), what it
 hears
-
-A starter pack for building things on a Raspberry Pi 5 with an AI HAT+ 2 (the Hailo-10H chip): a prompt that finds out what you
-have and sets it up, a small camera program and a small voice assistant to build on, and plugins that show how the board is
-doing and what the chip sees.
 
 It runs in [Pi Roam](https://pi.dev/roam), an open source workspace you share with AI agents, on your own computer. Pi Roam isn't a
 Raspberry Pi product, and reaches yours over SSH.

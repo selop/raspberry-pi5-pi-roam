@@ -2,13 +2,17 @@
 	"name": "raspberry-pi5-pi-roam",
 	"version": "0.2.0",
 	"private": true,
-	"description": "A starter pack for a Raspberry Pi 5 with an AI HAT+ 2 (Hailo-10H) and Pi Roam: an onboarding prompt, a camera program and a plugin per use case.",
+	"description": "Edge AI starter pack for Raspberry Pi 5 + AI HAT+ 2 (Hailo-10H): object detection, pose, segmentation, depth, vision model and voice assistant, live in Pi Roam",
 	"keywords": [
 		"pi-roam-plugin",
 		"raspberry-pi",
 		"raspberry-pi-5",
 		"hailo",
-		"ai-hat"
+		"ai-hat",
+		"edge-ai",
+		"computer-vision",
+		"object-detection",
+		"voice-assistant"
 	],
 	"license": "MIT",
 	"type": "module",
