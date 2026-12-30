@@ -62,7 +62,9 @@ beforeEach(async () => {
 verb=$1; unit=$2
 case $verb in
   show) cat "$HOME/units/$unit" ;;
-  disable) echo "disable $unit" >>"$HOME/did" ;;
+  enable | disable)
+    echo "$verb $unit" >>"$HOME/did"
+    [ ! -e "$HOME/readonly" ] || exit 1 ;;
   start | restart)
     echo "$verb $unit" >>"$HOME/did"
     if [ "$(cat "$HOME/breaks" 2>/dev/null)" = "$unit" ]; then echo failed >"$HOME/units/$unit"; else echo active >"$HOME/units/$unit"; fi ;;
@@ -117,9 +119,12 @@ it("stops who holds the chip, runs the use cases, and starts it again at the end
 it("stays off at the next start once turned off, and leaves the chip then to who stood aside", async () => {
 	await put("units/my-agent", "inactive\n");
 	assert.equal((await run(startCommand("--task pose", []))).code, 0);
-	assert.doesNotMatch(await text("did"), /disable/, "nobody else wants the chip");
+	assert.match(await text("did"), /enable pi5-camera$/, "nobody else wants the chip");
 	assert.equal((await run(HAND_BACK)).code, 0);
 	assert.match(await text("did"), /disable pi5-camera$/);
+	assert.equal((await run(startCommand("--task pose", []))).code, 0);
+	assert.match(await text("did"), /enable pi5-camera$/, "on again, it comes back again");
+	assert.equal((await run(HAND_BACK)).code, 0);
 	await put("did", "");
 	await put("units/my-agent", "active\n");
 	assert.equal((await run(startCommand("--task pose", [AGENT]))).code, 0);
@@ -154,6 +159,11 @@ it("puts everything back when the program doesn't stay up, or somebody doesn't s
 	await put("stuck", "my-agent");
 	assert.match((await run(startCommand("--task pose", [AGENT]))).said, /my-agent didn't stop/);
 	await before();
+	await put("stuck", "");
+	await put("readonly", "");
+	assert.match((await run(startCommand("--task pose", [AGENT]))).said, /couldn't be changed \(disable pi5-camera\)$/);
+	await before();
+	assert.equal(await text("units/pi5-camera"), "inactive");
 });
 
 it("says what depth estimation lacks before it stops anybody", async () => {

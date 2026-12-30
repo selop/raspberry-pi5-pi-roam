@@ -153,7 +153,8 @@ for _ in 1 2 3 4 5 6 7 8; do
   echo "the camera program stopped again: $why" >&2
   exit 1
 done
-# Who stood aside starts with the Raspberry Pi again: the program must not meet them there.
-if [ -s stood-aside ]; then systemctl --user --quiet disable pi5-camera || exit 1; fi
+# Who stood aside starts with the Raspberry Pi again: the program must not meet them there. With nobody aside it comes back itself.
+if [ -s stood-aside ]; then next=disable; else next=enable; fi
+systemctl --user --quiet $next pi5-camera || { undo; echo "what starts with the Raspberry Pi couldn't be changed ($next pi5-camera)" >&2; exit 1; }
 rm -f asking held camera.env.before stood-aside.before`;
 }
