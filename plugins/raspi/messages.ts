@@ -86,6 +86,8 @@ export const messages = raspiPlugin.messages({
 		stopAct: "Stop and turn on",
 		backText: (names: string) => `The chip goes back to ${names}.`,
 		noMachine: "This Pi has no machine to connect from.",
+		servicesFull: (most: number) =>
+			`The camera program has to be watched too, and ${most} services are the most: remove one in Settings first.`,
 		notWatched: (name: string) => `${name} isn't one of the watched services.`,
 		notConfigured: "This Raspberry Pi has no settings yet.",
 		failed: (why: string) => why,
@@ -176,6 +178,8 @@ export const messages = raspiPlugin.messages({
 		stopAct: "Anhalten und einschalten",
 		backText: (names: string) => `Der Chip geht zurück an ${names}.`,
 		noMachine: "Dieses Pi hat keinen Rechner, von dem aus es sich verbinden kann.",
+		servicesFull: (most: number) =>
+			`Auch das Kameraprogramm muss beobachtet werden, und mehr als ${most} Dienste gehen nicht: Entferne zuerst einen in den Einstellungen.`,
 		notWatched: (name: string) => `${name} gehört nicht zu den beobachteten Diensten.`,
 		notConfigured: "Dieser Raspberry Pi hat noch keine Einstellungen.",
 		failed: (why: string) => why,

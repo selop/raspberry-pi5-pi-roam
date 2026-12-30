@@ -127,6 +127,17 @@ it("runs use cases, stopping only what was agreed to, and hands the chip back", 
 	});
 });
 
+it("turns no use case on when the camera program can't be watched too, and drops no service for it", async () => {
+	await as(owner, async (ref, ctx) => {
+		const services = Array.from({ length: 20 }, (_, n) => ({ name: `app-${n}`, user: true }));
+		await ref.configure!({ services }, ctx);
+		await until(ref.now!, ({ snapshot }) => snapshot !== null, within("a sample", ctx));
+		await refused(ref.runUseCases!({ tasks: ["pose"], stops: [] }, ctx), "invalid", "servicesFull");
+		assert.equal(await ranOn(folder), "", "nothing was switched");
+		assert.deepEqual((await ref.status!({}, ctx)).settings?.services, services);
+	});
+});
+
 it("keeps settings changed while a use case is turned on", async () => {
 	await as(owner, async (ref, ctx) => {
 		await until(ref.now!, ({ snapshot }) => snapshot !== null, within("a sample", ctx));
