@@ -49,7 +49,7 @@ const sample = () => {
 			"cameras yes",
 			"camera 0 : imx708 [4608x2592 10-bit RGGB] (made up)",
 			"camerauser /usr/bin/python3 camera.py",
-			`program ${task === "speech" ? "inactive --task detection" : `active --task ${task}`}`,
+			`program ${task === "speech" ? "inactive --task detection" : `active --task ${task} --vlm Qwen3-VL-2B-Instruct.hef`}`,
 			`holder user ${task === "speech" ? "pi5-assistant python3 assistant.py" : "pi5-camera python3 camera.py"}`,
 			"volt EXT5V_V volt(24)=5.12000000V",
 			unit("pi5-camera", 86_000),
