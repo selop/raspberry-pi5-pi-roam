@@ -68,8 +68,8 @@ off on purpose, for a use case or because no use case is on, raises no alarm.
 | `service` | a watched service isn't active, or restarted by itself | all are active |
 
 An alarm goes to the Inbox of the place's Editors and Admins, to acknowledge; it leaves by itself after a day. Each kind
-comes at most once in 30 minutes. What is already wrong at the first sample is no alarm until it clears and comes back,
-so a restart of Pi repeats nothing. A service you restart from here is listed, but not put in the Inbox.
+comes at most once in 30 minutes; while one service or camera is wrong, another one that joins it raises its own. What is
+already wrong at the first sample is no alarm until it clears and comes back, so a restart of Pi repeats nothing. A service you restart from here is listed, but not put in the Inbox.
 
 ## Who may do what
 

@@ -128,3 +128,22 @@ it("a service that restarts or stops alarms; a restart from here is marked as pl
 	assert.equal(run([online(T0), { ...stopped, restartedAt: T0 + 50_000 }])[0]!.planned, true);
 	assert.equal(run([online(T0), stopped])[0]!.detail, "my-app is inactive");
 });
+
+it("another service that fails, or camera that goes, alarms while one is known to be wrong", () => {
+	const service = (name: string, active: string) => ({ name, user: true, active, since: null, restarts: 0 });
+	const seen = (at: number, notes: string, web: string) =>
+		online(T0 + at * MIN, snap({ services: [service("notes", notes), service("web", web)] }));
+	const told = (looks: readonly Look[]) => run(looks).map(({ at, detail }) => `${(at - T0) / MIN} ${detail}`);
+	const off = [seen(0, "inactive", "active"), seen(1, "inactive", "failed"), seen(2, "inactive", "failed")];
+	assert.deepEqual(told(off), ["1 web is failed"], "one that was off from the start hides nothing");
+	const again = [...off, seen(3, "inactive", "active"), seen(40, "inactive", "failed"), seen(80, "active", "active")];
+	assert.deepEqual(told(again), ["1 web is failed", "40 web is failed", "80 "]);
+	const soon = [seen(0, "active", "active"), seen(1, "failed", "active"), seen(5, "failed", "failed")];
+	assert.deepEqual(told([...soon, seen(31, "failed", "failed")]), ["1 notes is failed", "31 web is failed"]);
+	const cameras = (at: number, ...names: string[]) =>
+		online(T0 + at * MIN, snap({ cameras: names.map((name) => ({ name, size: null })), uptime: 1000 }));
+	assert.deepEqual(told([cameras(0, "a", "b"), cameras(1, "b"), cameras(40)]), [
+		"1 a not found any more",
+		"40 b not found any more",
+	]);
+});
