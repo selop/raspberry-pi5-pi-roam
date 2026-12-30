@@ -78,6 +78,9 @@ class Reaching(unittest.TestCase):
             watcher.tell("[1]")
             watcher.tell("no")
             self.assertEqual(list(other.records()), [{"kind": "start"}])
+            with unittest.mock.patch.dict(os.environ, paths), self.assertRaises(SystemExit):
+                face.Assistant()
+            self.assertTrue(face.listening(paths["PI5_FACE_SOCKET"]), "a second one leaves the first its socket")
             other.close()
             watcher.tell('{"kind": "end"}')      # gone: the assistant doesn't mind
 

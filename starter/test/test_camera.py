@@ -54,6 +54,9 @@ class Asking(unittest.TestCase):
                     sender.sendto(sent, path)
             self.assertEqual(questions.next(2), ("a", "Is it open?"))
             self.assertIsNone(questions.next(0))
+            with unittest.mock.patch.dict(os.environ, PI5_CAMERA_SOCKET=path), self.assertRaises(camera.NotReady):
+                camera.Questions()
+            self.assertTrue(camera.listening(path), "a second one leaves the first its socket")
             questions.close()
             self.assertFalse(os.path.exists(path))
 

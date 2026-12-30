@@ -19,6 +19,7 @@ also answers questions about what it sees now: see `Questions`.
     camera.py --pretend                          no camera and no chip: made-up things, to try everything else
 """
 import argparse
+import contextlib
 import json
 import math
 import os
@@ -100,6 +101,16 @@ class Live:
                 os.unlink(self.path)
 
 
+def listening(path: str) -> bool:
+    """Whether a running program has this socket: the file alone may be one left by a program that was killed."""
+    with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as other:
+        try:
+            other.connect(path)
+            return True
+        except OSError:
+            return False
+
+
 class Questions:
     """Where questions come in: one JSON datagram each, `{"ask": "<id>", "question": "…"}`, on a socket only this user's
     programs reach. The answer is an `answer` record with the same id (docs/records.md)."""
@@ -110,6 +121,8 @@ class Questions:
         self.socket = None
         if not os.path.isdir(os.path.dirname(self.path)):
             return                                            # tried out where there is no systemd: nobody could ask
+        if listening(self.path):
+            raise NotReady("The camera program is running already: systemctl --user stop pi5-camera")
         try:
             if os.path.exists(self.path):
                 os.unlink(self.path)                          # one left by a program that was killed
@@ -144,7 +157,8 @@ class Questions:
     def close(self) -> None:
         if self.socket:
             self.socket.close()
-            os.unlink(self.path)
+            with contextlib.suppress(FileNotFoundError):
+                os.unlink(self.path)
 
 
 class NotReady(Exception):
@@ -455,7 +469,13 @@ def main() -> int:
         except NotReady as why:
             log(str(why))
             return 1
-    questions, live = Questions(), Live()
+    try:
+        questions = Questions()
+    except NotReady as why:
+        log(str(why))
+        eyes.close()
+        return 1
+    live = Live()
     try:
         look(eyes, args.task, questions, live, stop, args.seconds, args.describe_every, not args.no_preview, args.fps)
     except NotReady as why:

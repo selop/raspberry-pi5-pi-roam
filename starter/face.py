@@ -19,6 +19,7 @@ character: a folder with a look.py, whose class `Look` has `pressed`, `step`, `l
     face.py --pictures FOLDER    a PNG of each state, without a screen
 """
 import argparse
+import contextlib
 import json
 import math
 import os
@@ -274,6 +275,16 @@ def letter_z(ink, x: float, y: float, size: float) -> None:
     ink.stroke()
 
 
+def listening(path: str) -> bool:
+    """Whether a running program has this socket: the file alone may be one left by a program that was killed."""
+    with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as other:
+        try:
+            other.connect(path)
+            return True
+        except OSError:
+            return False
+
+
 class Assistant:
     """The two sockets: the assistant's records come in on one, its button is the other. Only this user's programs reach them."""
 
@@ -281,6 +292,8 @@ class Assistant:
         folder = f"/run/user/{os.getuid()}"
         self.button = os.environ.get("PI5_ASSISTANT_SOCKET") or f"{folder}/pi5-assistant.sock"
         self.path = os.environ.get("PI5_FACE_SOCKET") or f"{folder}/pi5-face.sock"
+        if listening(self.path):
+            sys.exit("The face is running already: systemctl --user stop pi5-face")
         if os.path.exists(self.path):
             os.unlink(self.path)                # one left by a face that was killed
         self.ears = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
@@ -313,7 +326,8 @@ class Assistant:
 
     def close(self) -> None:
         self.ears.close()
-        os.unlink(self.path)
+        with contextlib.suppress(FileNotFoundError):
+            os.unlink(self.path)
 
 
 class Pretend:

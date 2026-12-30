@@ -687,6 +687,16 @@ class Assistant:
             self.said = self.said[-2 * REMEMBERED:]
 
 
+def listening(path: str) -> bool:
+    """Whether a running program has this socket: the file alone may be one left by a program that was killed."""
+    with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as other:
+        try:
+            other.connect(path)
+            return True
+        except OSError:
+            return False
+
+
 class Buttons:
     """Where Talk and Stop come in: one JSON datagram each, `{"on": true}` or `{"on": false}`, on a socket only this user's
     programs reach."""
@@ -699,6 +709,8 @@ class Buttons:
         if not os.path.isdir(os.path.dirname(self.path)):
             log("Nobody can press Talk: there is no /run/user folder here")
             return
+        if listening(self.path):
+            raise NotReady("The assistant is running already: systemctl --user stop pi5-assistant")
         if os.path.exists(self.path):
             os.unlink(self.path)                          # one left by a program that was killed
         self.socket = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
@@ -722,7 +734,8 @@ class Buttons:
     def close(self) -> None:
         if self.socket:
             self.socket.close()
-            os.unlink(self.path)
+            with contextlib.suppress(FileNotFoundError):
+                os.unlink(self.path)
 
 
 def needed(folder: str, name: str) -> str:
@@ -770,7 +783,12 @@ def main() -> int:
         assistant.turn(stop, by="--once")
         brain.close()
         return 0
-    buttons = Buttons(talk, stop)
+    try:
+        buttons = Buttons(talk, stop)
+    except NotReady as why:
+        log(str(why))
+        brain.close()
+        return 1
     log("Ready: press Talk.")
     ready()
     try:
