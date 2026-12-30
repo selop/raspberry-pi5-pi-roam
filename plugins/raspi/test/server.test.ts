@@ -139,10 +139,15 @@ it("turns no use case on when the camera program can't be watched too, and drops
 });
 
 it("turns one of several use cases off also where the camera program has no room to be watched", async () => {
-	const stream = join(folder, "stream");
-	const sample = await readFile(stream, "utf8");
-	await writeFile(stream, sample.replaceAll("program inactive --task detection", "program active --task pose,depth"));
 	await as(owner, async (ref, ctx) => {
+		await until(ref.now!, ({ snapshot }) => snapshot !== null, within("a sample", ctx));
+		// Only the connection with the new settings tells of a program that runs.
+		const stream = join(folder, "stream");
+		const sample = await readFile(stream, "utf8");
+		await writeFile(
+			stream,
+			sample.replaceAll("program inactive --task detection", "program active --task pose,depth"),
+		);
 		const services = Array.from({ length: 20 }, (_, n) => ({ name: `app-${n}`, user: true }));
 		await ref.configure!({ services }, ctx);
 		await until(ref.now!, ({ snapshot }) => snapshot?.program?.active === "active", within("a sample", ctx));
