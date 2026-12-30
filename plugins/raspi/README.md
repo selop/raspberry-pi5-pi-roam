@@ -53,9 +53,8 @@ Only one program can use the Hailo chip and the camera. If a service of yours do
 It is noted on the Raspberry Pi (`~/pi5-camera/stood-aside`), and starts again when the last use case is turned off. Nothing is
 stopped but what the question named; a program that is no service never is. If the camera program doesn't stay up, all is put back.
 
-Loading the models takes about 10 seconds. Turned off, the program stays off when the Raspberry Pi starts again. If a service
-stood aside for it, that service has the chip after a restart. Otherwise it starts with the Raspberry Pi as `starter/install.sh` set it up,
-until it is turned off once. A service that is off on purpose, for a use case or because no use case is on, raises no alarm.
+Loading the models takes about 10 seconds. When the Raspberry Pi starts again, use cases that were on
+come back and those that were off stay off. Only if a service stood aside for them, that service has the chip after a restart. A service that is off on purpose, for a use case or because no use case is on, raises no alarm.
 
 ## Alarms
 
