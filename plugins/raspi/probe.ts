@@ -38,7 +38,8 @@ export const quoted = (name: string) => `'${name.replaceAll("'", "'\\''")}'`;
 const journalOf = (services: readonly ServiceName[]) =>
 	[
 		...services.map(({ name, user }) => `${user ? "--user-unit" : "--unit"} ${quoted(name)}`),
-		"-o json --output-fields=MESSAGE,_SYSTEMD_USER_UNIT,_SYSTEMD_UNIT -q --no-pager",
+		// Without --all a message over 4096 bytes, as a record of many outlines is, comes as null.
+		"--all -o json --output-fields=MESSAGE,_SYSTEMD_USER_UNIT,_SYSTEMD_UNIT -q --no-pager",
 	].join(" ");
 
 /** The command printing the services' newest `limit` lines that start with `prefix`. */

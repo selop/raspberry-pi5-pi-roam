@@ -5,7 +5,8 @@ import { describe, it } from "node:test";
 import type { LogLine } from "../contract.ts";
 import { fieldsOf, settingsOf } from "../fields.ts";
 import { logLine, parseBlock, withLine } from "../parse.ts";
-import { probeScript } from "../probe.ts";
+import { historyCommand, probeScript } from "../probe.ts";
+import { recordOf, SEES } from "../sight/records.ts";
 import { FIRST, lines, SECOND } from "./sample.ts";
 
 describe("a sample", () => {
@@ -170,4 +171,18 @@ it("the probe is a script sh accepts, with and without services", () => {
 	])
 		execFileSync("sh", ["-n"], { input: probeScript(services) });
 	assert.doesNotMatch(probeScript([]), /journalctl/);
+});
+
+it("asks the journal for long messages whole, and reads a record of many outlines", () => {
+	const services = [{ name: "pi5-camera", user: true }];
+	for (const command of [probeScript(services), historyCommand(services, SEES, 10)])
+		assert.match(command, /journalctl .*--all .*-o json/);
+	const outline = Array.from({ length: 30 }, (_, at) => [0.123, at / 1000]);
+	const things = Array.from({ length: 20 }, () => ({ label: "cup", score: 0.9, box: [0.1, 0.2, 0.3, 0.4], outline }));
+	const text = `${SEES}${JSON.stringify({ src: "camera", t: 1, kind: "masks", things })}`;
+	assert.ok(Buffer.byteLength(text) > 4096);
+	const line = logLine(JSON.stringify({ __REALTIME_TIMESTAMP: "1797696324156302", __CURSOR: "a", MESSAGE: text }));
+	const record = recordOf(line!);
+	assert.ok(record?.kind === "result" && record.result.kind === "masks");
+	assert.equal(record.result.things.length, 20);
 });
