@@ -159,6 +159,23 @@ it("keeps settings changed while a use case is turned on", async () => {
 	});
 });
 
+it("says that a use case is on but unwatched when the list filled up meanwhile", async () => {
+	await as(owner, async (ref, ctx) => {
+		await until(ref.now!, ({ snapshot }) => snapshot !== null, within("a sample", ctx));
+		const ssh = join(folder, "ssh");
+		const fake = await readFile(ssh, "utf8");
+		// The command ends once the test says so.
+		await writeFile(ssh, `${fake}while [ ! -e "$here/go" ]; do sleep 0.05; done\n`);
+		const switched = ref.runUseCases!({ tasks: ["pose"], stops: [] }, ctx);
+		while (!(await ranOn(folder)).includes("--task pose")) await setTimeout(20);
+		const services = Array.from({ length: 20 }, (_, n) => ({ name: `app-${n}`, user: true }));
+		await ref.configure!({ services }, ctx);
+		await writeFile(join(folder, "go"), "");
+		await refused(switched, "invalid", "onUnwatched");
+		assert.deepEqual((await ref.status!({}, ctx)).settings?.services, services);
+	});
+});
+
 it("gives a Viewer the numbers without the log, and an Editor without the machine no say", async () => {
 	const vera = await person(t, { name: "Vera" }, context);
 	const role = async (rung: "viewer" | "editor") =>

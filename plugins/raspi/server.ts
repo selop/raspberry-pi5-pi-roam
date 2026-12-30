@@ -74,7 +74,7 @@ export default defineFacet((host, self) => {
 					if (options === undefined)
 						throw invalid("args", "raspi: no camera program", { message: messages.message("noProgram") });
 					// Before anything is switched.
-					if (tasks.length > 0) withProgram(current.services);
+					if (tasks.length > 0) withProgram(current.services, "servicesFull");
 					await monitor.restarting(ctx);
 					await runFor(
 						current.host,
@@ -84,7 +84,7 @@ export default defineFacet((host, self) => {
 					);
 					// What it finds is read from its journal, which only a watched service has here.
 					const { services } = settings() ?? current;
-					const watched = tasks.length > 0 ? withProgram(services) : services;
+					const watched = tasks.length > 0 ? withProgram(services, "onUnwatched") : services;
 					if (watched !== services) await store.changeSettings({ pi, change: { services: watched } }, ctx);
 					return null;
 				},
@@ -115,11 +115,11 @@ async function mayConnect(
 	checkMachine(device as MachineId, caller, await machineAnswer(things, workspace, device as MachineId, caller, ctx));
 }
 
-/** `services` with the camera program among them; refused when there is no room for it. */
-function withProgram(services: ServiceName[]): ServiceName[] {
+/** `services` with the camera program among them; without room for it, `full` says what that means now. */
+function withProgram(services: ServiceName[], full: "servicesFull" | "onUnwatched"): ServiceName[] {
 	if (services.some((each) => sameUnit(each, PROGRAM))) return services;
 	if (services.length >= SERVICES_MAX)
-		throw invalid("args", "raspi: too many services", { message: messages.message("servicesFull", SERVICES_MAX) });
+		throw invalid("args", "raspi: too many services", { message: messages.message(full, SERVICES_MAX) });
 	return [...services, PROGRAM];
 }
 

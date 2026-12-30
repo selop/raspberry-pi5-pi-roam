@@ -88,6 +88,8 @@ export const messages = raspiPlugin.messages({
 		noMachine: "This Pi has no machine to connect from.",
 		servicesFull: (most: number) =>
 			`The camera program has to be watched too, and ${most} services are the most: remove one in Settings first.`,
+		onUnwatched: (most: number) =>
+			`It is on, but its results don't show: ${most} services are watched by now, the most there can be. In Settings, put pi5-camera in the place of one.`,
 		notWatched: (name: string) => `${name} isn't one of the watched services.`,
 		notConfigured: "This Raspberry Pi has no settings yet.",
 		failed: (why: string) => why,
@@ -180,6 +182,8 @@ export const messages = raspiPlugin.messages({
 		noMachine: "Dieses Pi hat keinen Rechner, von dem aus es sich verbinden kann.",
 		servicesFull: (most: number) =>
 			`Auch das Kameraprogramm muss beobachtet werden, und mehr als ${most} Dienste gehen nicht: Entferne zuerst einen in den Einstellungen.`,
+		onUnwatched: (most: number) =>
+			`Er läuft, aber seine Ergebnisse erscheinen nicht: Inzwischen werden ${most} Dienste beobachtet, mehr gehen nicht. Setze pi5-camera in den Einstellungen an die Stelle von einem.`,
 		notWatched: (name: string) => `${name} gehört nicht zu den beobachteten Diensten.`,
 		notConfigured: "Dieser Raspberry Pi hat noch keine Einstellungen.",
 		failed: (why: string) => why,
