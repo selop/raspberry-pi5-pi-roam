@@ -111,18 +111,27 @@ def listening(path: str) -> bool:
             return False
 
 
+def socket_path() -> str:
+    return os.environ.get("PI5_CAMERA_SOCKET") or f"/run/user/{os.getuid()}/pi5-camera.sock"
+
+
+def alone() -> None:
+    """Refuses to run beside another one, which would lose its socket."""
+    if listening(socket_path()):
+        raise NotReady("The camera program is running already: systemctl --user stop pi5-camera")
+
+
 class Questions:
     """Where questions come in: one JSON datagram each, `{"ask": "<id>", "question": "…"}`, on a socket only this user's
     programs reach. The answer is an `answer` record with the same id (docs/records.md)."""
 
     def __init__(self):
-        self.path = os.environ.get("PI5_CAMERA_SOCKET") or f"/run/user/{os.getuid()}/pi5-camera.sock"
+        self.path = socket_path()
         self.waiting: queue.Queue = queue.Queue(maxsize=5)   # more than that at once are dropped: nobody waits so long
         self.socket = None
         if not os.path.isdir(os.path.dirname(self.path)):
             return                                            # tried out where there is no systemd: nobody could ask
-        if listening(self.path):
-            raise NotReady("The camera program is running already: systemctl --user stop pi5-camera")
+        alone()
         try:
             if os.path.exists(self.path):
                 os.unlink(self.path)                          # one left by a program that was killed
@@ -455,6 +464,11 @@ def main() -> int:
     stop = threading.Event()
     for name in (signal.SIGTERM, signal.SIGINT):
         signal.signal(name, lambda *_: stop.set())
+    try:
+        alone()                     # before the camera and the chip: the other one holds them
+    except NotReady as why:
+        log(str(why))
+        return 1
     if args.pretend:
         eyes = Pretend()
     else:

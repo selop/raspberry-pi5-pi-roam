@@ -234,6 +234,12 @@ class Pressing(unittest.TestCase):
                 self.assertTrue(talk.wait(2))
             with unittest.mock.patch.dict(os.environ, PI5_ASSISTANT_SOCKET=path), self.assertRaises(assistant.NotReady):
                 assistant.Buttons(talk, stop)
+            with unittest.mock.patch.dict(os.environ, PI5_ASSISTANT_SOCKET=path), \
+                    unittest.mock.patch.object(sys, "argv", ["assistant.py"]), unittest.mock.patch.object(assistant, "log") as said, \
+                    unittest.mock.patch.object(assistant, "Ear") as ear:
+                self.assertEqual(assistant.main(), 1)
+            self.assertIn("running already", said.call_args[0][0])
+            ear.assert_not_called()
             self.assertTrue(assistant.listening(path), "a second one leaves the first its socket")
             buttons.close()
             self.assertFalse(os.path.exists(path))
