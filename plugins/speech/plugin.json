@@ -1,7 +1,7 @@
 {
 	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
 	"name": "selop.speech",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"title": "Speech Pipeline",
 	"description": "A voice assistant on a Raspberry Pi at work, live: the microphone, speech to text, the thinking, text to speech and the speaker, with how long each took. Never any sound: only loudness and text.",
 	"icon": "monitoring",

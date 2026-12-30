@@ -1,6 +1,6 @@
 {
 	"name": "raspberry-pi5-pi-roam",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"private": true,
 	"description": "A starter pack for a Raspberry Pi 5 with an AI HAT+ 2 (Hailo-10H) and Pi Roam: an onboarding prompt, a camera program and a plugin per use case.",
 	"keywords": [

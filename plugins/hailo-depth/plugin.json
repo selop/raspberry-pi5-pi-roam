@@ -1,7 +1,7 @@
 {
 	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
 	"name": "selop.hailo-depth",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"title": "Depth estimation",
 	"description": "How far things are from a Raspberry Pi's camera, live, as a coarse map from one ordinary lens. Runs on the Hailo chip of an AI HAT+; of the picture, only a preview in big pixels.",
 	"icon": "layers",
