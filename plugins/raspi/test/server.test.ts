@@ -1,6 +1,8 @@
 // A Pi watched by a real server through an `ssh` of the test's own: samples and log with nobody looking, settings that
 // connect anew, restarts of watched services only, and who may do what.
 import assert from "node:assert/strict";
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { afterEach, beforeEach, it } from "node:test";
 import { setTimeout } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
@@ -122,6 +124,27 @@ it("runs use cases, stopping only what was agreed to, and hands the chip back", 
 		await until(ref.now!, ({ snapshot }) => snapshot !== null, within("the next sample", ctx));
 		await ref.runUseCases!({ tasks: [], stops: [] }, ctx);
 		assert.match(await ranOn(folder), /stop pi5-camera 9>&- && back stood-aside\n$/);
+	});
+});
+
+it("keeps settings changed while a use case is turned on", async () => {
+	await as(owner, async (ref, ctx) => {
+		await until(ref.now!, ({ snapshot }) => snapshot !== null, within("a sample", ctx));
+		const ssh = join(folder, "ssh");
+		const fake = await readFile(ssh, "utf8");
+		// The command ends once the test says so.
+		await writeFile(ssh, `${fake}while [ ! -e "$here/go" ]; do sleep 0.05; done\n`);
+		const switched = ref.runUseCases!({ tasks: ["pose"], stops: [] }, ctx);
+		while (!(await ranOn(folder)).includes("--task pose")) await setTimeout(20);
+		await ref.configure!({ hot: 60 }, ctx);
+		await writeFile(join(folder, "go"), "");
+		await switched;
+		const { settings } = await ref.status!({}, ctx);
+		assert.deepEqual(settings, {
+			host: "pi@raspi",
+			services: [APP, NGINX, { name: "pi5-camera", user: true }],
+			hot: 60,
+		});
 	});
 });
 

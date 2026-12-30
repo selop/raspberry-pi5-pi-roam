@@ -58,6 +58,12 @@ const SETTINGS = {
 };
 export const Settings = obj(SETTINGS);
 export type Settings = Static<typeof Settings>;
+/** The settings to change; the others stay. */
+export const SettingsChange = obj({
+	host: opt(SETTINGS.host),
+	services: opt(SETTINGS.services),
+	hot: opt(SETTINGS.hot),
+});
 
 /** A use case of the starter's camera program, as its `--task` has it. */
 export const Task = oneOf("detection", "pose", "segmentation", "depth");
@@ -184,7 +190,7 @@ export const PiKind = raspiPlugin.thing("pi", {
 		/** The newest `limit` log lines, read once. */
 		readLog: method(obj({ limit: int({ min: 1, max: LOG_MAX }) }), obj({ lines: arr(LogLine) })),
 		/** Changes the settings given; needs the server's machine, whose SSH keys it uses. */
-		configure: method(obj({ host: opt(SETTINGS.host), services: opt(SETTINGS.services), hot: opt(SETTINGS.hot) })),
+		configure: method(SettingsChange),
 		/** Restarts one watched service; needs the server's machine too. */
 		restart: method(ServiceName),
 		/**

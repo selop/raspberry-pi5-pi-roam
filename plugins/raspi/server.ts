@@ -44,9 +44,8 @@ export default defineFacet((host, self) => {
 				readLog: async ({ limit }) => ({ lines: monitor.log.value.slice(-limit) }),
 				configure: async (change, ctx) => {
 					await mayConnect(things, workspace, caller, ctx);
-					const current = settings();
-					if (current === null) throw notConfigured();
-					await store.setSettings({ pi, settings: { ...current, ...change } }, ctx);
+					if (settings() === null) throw notConfigured();
+					await store.changeSettings({ pi, change }, ctx);
 					return null;
 				},
 				restart: async ({ name, user }, ctx) => {
@@ -76,10 +75,7 @@ export default defineFacet((host, self) => {
 					// What it finds is read from its journal, which only a watched service has here.
 					const { services } = settings() ?? current;
 					if (tasks.length > 0 && !services.some((each) => sameUnit(each, PROGRAM)))
-						await store.setSettings(
-							{ pi, settings: { ...current, services: [...services, PROGRAM].slice(-20) } },
-							ctx,
-						);
+						await store.changeSettings({ pi, change: { services: [...services, PROGRAM].slice(-20) } }, ctx);
 					return null;
 				},
 			};
