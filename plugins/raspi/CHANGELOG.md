@@ -1,3 +1,9 @@
+## [Unreleased]
+
+### Fixed
+
+- A record over 4096 bytes, such as many outlines or people in one frame, is no longer lost, and leaves no blank line in the log.
+
 ## [0.1.0]
 
 First release.
