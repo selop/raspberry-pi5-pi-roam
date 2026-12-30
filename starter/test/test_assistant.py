@@ -232,6 +232,9 @@ class Pressing(unittest.TestCase):
                 buttons.busy = False
                 sender.sendto(b'{"on": true}', path)
                 self.assertTrue(talk.wait(2))
+            with unittest.mock.patch.dict(os.environ, PI5_ASSISTANT_SOCKET=path), self.assertRaises(assistant.NotReady):
+                assistant.Buttons(talk, stop)
+            self.assertTrue(assistant.listening(path), "a second one leaves the first its socket")
             buttons.close()
             self.assertFalse(os.path.exists(path))
 
