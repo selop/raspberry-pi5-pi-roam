@@ -50,9 +50,12 @@ export const ServiceName = obj({
 });
 export type ServiceName = Static<typeof ServiceName>;
 
+/** How many services one monitor watches. */
+export const SERVICES_MAX = 20;
+
 const SETTINGS = {
 	host: HostName,
-	services: arr(ServiceName, { max: 20 }),
+	services: arr(ServiceName, { max: SERVICES_MAX }),
 	/** The alarm temperature in °C; it clears 3° below. */
 	hot: int({ min: 40, max: 100 }),
 };

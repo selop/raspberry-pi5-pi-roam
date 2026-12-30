@@ -15,7 +15,7 @@ import { type MachineId, ThisDevice } from "@earendil-works/pi-roam/v1/environme
 import { callerOf, OneThing, serveRequestTypes, Things, thingServer } from "@earendil-works/pi-roam/v1/server";
 import { checkMachine, machineAnswer } from "@earendil-works/pi-roam/v1/server/environments";
 import { HAND_BACK, optionsWith, PROGRAM, sameUnit, startCommand } from "./camera-program.ts";
-import { AlarmRequest, HOT_DEFAULT, PiKind } from "./contract.ts";
+import { AlarmRequest, HOT_DEFAULT, PiKind, SERVICES_MAX, type ServiceName } from "./contract.ts";
 import { messages } from "./messages.ts";
 import { PiMonitor, serveMonitor } from "./monitor.ts";
 import { quoted } from "./probe.ts";
@@ -73,6 +73,8 @@ export default defineFacet((host, self) => {
 					const options = program === null ? undefined : optionsWith(program.options, tasks);
 					if (options === undefined)
 						throw invalid("args", "raspi: no camera program", { message: messages.message("noProgram") });
+					// Before anything is switched.
+					if (tasks.length > 0) withProgram(current.services);
 					await monitor.restarting(ctx);
 					await runFor(
 						current.host,
@@ -82,8 +84,8 @@ export default defineFacet((host, self) => {
 					);
 					// What it finds is read from its journal, which only a watched service has here.
 					const { services } = settings() ?? current;
-					if (tasks.length > 0 && !services.some((each) => sameUnit(each, PROGRAM)))
-						await store.changeSettings({ pi, change: { services: [...services, PROGRAM].slice(-20) } }, ctx);
+					const watched = tasks.length > 0 ? withProgram(services) : services;
+					if (watched !== services) await store.changeSettings({ pi, change: { services: watched } }, ctx);
 					return null;
 				},
 			};
@@ -111,6 +113,14 @@ async function mayConnect(
 	if (device === "") throw forbidden("raspi: no machine", { message: messages.message("noMachine") });
 	// This device's one thing implements the machine interface.
 	checkMachine(device as MachineId, caller, await machineAnswer(things, workspace, device as MachineId, caller, ctx));
+}
+
+/** `services` with the camera program among them; refused when there is no room for it. */
+function withProgram(services: ServiceName[]): ServiceName[] {
+	if (services.some((each) => sameUnit(each, PROGRAM))) return services;
+	if (services.length >= SERVICES_MAX)
+		throw invalid("args", "raspi: too many services", { message: messages.message("servicesFull", SERVICES_MAX) });
+	return [...services, PROGRAM];
 }
 
 function notConfigured() {
