@@ -6,7 +6,7 @@ import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, it } from "node:test";
-import { HAND_BACK, optionsWith, PROGRAM, standingOf, startCommand, tasksOf } from "../camera-program.ts";
+import { HAND_BACK, optionsWith, PROGRAM, standingOf, startCommand, switchMs, tasksOf } from "../camera-program.ts";
 import type { Snapshot } from "../contract.ts";
 
 const AGENT = { name: "my-agent", user: true };
@@ -44,6 +44,12 @@ it("puts the use cases into the options and leaves the others", () => {
 	assert.equal(optionsWith("--vlm /a/b.hef", ["pose", "depth"]), "--task pose,depth --vlm /a/b.hef");
 	assert.equal(optionsWith("--vlm $(reboot)", ["pose"]), undefined);
 	assert.deepEqual([tasksOf("--vlm x"), tasksOf("--task=pose,depth")], [["detection"], ["pose", "depth"]]);
+});
+
+it("waits for each service as long as systemd does", () => {
+	assert.ok(switchMs(0) >= 98_000, "the camera program stops, and is watched");
+	assert.ok(switchMs(2) >= 3 * 90_000 + 8_000, "two more that don't stop");
+	assert.ok(switchMs(1) >= 90_000 + 120_000, "the assistant loads its models again");
 });
 
 let home: string;

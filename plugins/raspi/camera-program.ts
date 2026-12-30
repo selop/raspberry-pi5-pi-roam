@@ -96,6 +96,12 @@ back() {
 `;
 
 /**
+ * How long either command may take, in ms, when `services` stop or start for it, one after the other: systemd gives each 90 s to
+ * stop, and the starter's assistant 120 s to start; the camera program is one more, and is watched for some seconds.
+ */
+export const switchMs = (services: number): number => 30_000 + 120_000 * (services + 1);
+
+/**
  * The command that turns every use case off, also for the Raspberry Pi's next start (`install.sh` enables the program), and starts
  * again what stood aside for them.
  */
