@@ -697,20 +697,29 @@ def listening(path: str) -> bool:
             return False
 
 
+def socket_path() -> str:
+    return os.environ.get("PI5_ASSISTANT_SOCKET") or f"/run/user/{os.getuid()}/pi5-assistant.sock"
+
+
+def alone() -> None:
+    """Refuses to run beside another one, which would lose its socket."""
+    if listening(socket_path()):
+        raise NotReady("The assistant is running already: systemctl --user stop pi5-assistant")
+
+
 class Buttons:
     """Where Talk and Stop come in: one JSON datagram each, `{"on": true}` or `{"on": false}`, on a socket only this user's
     programs reach."""
 
     def __init__(self, talk: threading.Event, stop: threading.Event):
-        self.path = os.environ.get("PI5_ASSISTANT_SOCKET") or f"/run/user/{os.getuid()}/pi5-assistant.sock"
+        self.path = socket_path()
         self.talk, self.stop = talk, stop
         self.busy = False
         self.socket = None
         if not os.path.isdir(os.path.dirname(self.path)):
             log("Nobody can press Talk: there is no /run/user folder here")
             return
-        if listening(self.path):
-            raise NotReady("The assistant is running already: systemctl --user stop pi5-assistant")
+        alone()
         if os.path.exists(self.path):
             os.unlink(self.path)                          # one left by a program that was killed
         self.socket = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
@@ -768,6 +777,8 @@ def main() -> int:
     for name in (signal.SIGTERM, signal.SIGINT):
         signal.signal(name, end)
     try:
+        if not args.once:           # that takes no buttons
+            alone()                 # before the models and the chip: the other one holds it
         if args.pretend:
             ear = brain = voice = speaker = Pretend(args.language)
         else:

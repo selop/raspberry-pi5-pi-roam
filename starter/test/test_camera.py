@@ -56,6 +56,11 @@ class Asking(unittest.TestCase):
             self.assertIsNone(questions.next(0))
             with unittest.mock.patch.dict(os.environ, PI5_CAMERA_SOCKET=path), self.assertRaises(camera.NotReady):
                 camera.Questions()
+            with unittest.mock.patch.dict(os.environ, PI5_CAMERA_SOCKET=path), unittest.mock.patch.object(sys, "argv", ["camera.py"]), \
+                    unittest.mock.patch.object(camera, "log") as said, unittest.mock.patch.object(camera, "Real") as real:
+                self.assertEqual(camera.main(), 1)
+            self.assertIn("running already", said.call_args[0][0])
+            real.assert_not_called()
             self.assertTrue(camera.listening(path), "a second one leaves the first its socket")
             questions.close()
             self.assertFalse(os.path.exists(path))
