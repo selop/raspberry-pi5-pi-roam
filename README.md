@@ -1,6 +1,7 @@
 # Raspberry Pi 5 + AI HAT+ 2 (Hailo-10H) starter pack for Pi Roam
 
 [![CI](https://github.com/selop/raspberry-pi5-pi-roam/actions/workflows/ci.yml/badge.svg)](https://github.com/selop/raspberry-pi5-pi-roam/actions/workflows/ci.yml)
+[![Find it on RoamHub](https://roamhub.dev/badge.svg)](https://roamhub.dev/p/selop/pi-roam-haishoku)
 
 Edge AI on a Raspberry Pi 5 with an AI HAT+ 2, ready to build on: **object detection, pose estimation, instance segmentation and depth
 estimation** (YOLO and others) from the camera, a **vision model** you can ask about what it sees, and a **voice assistant** with a small
